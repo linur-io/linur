@@ -1,7 +1,7 @@
 #!/bin/sh
-# linur machine gate (D9): build every target, boot QEMU, assert the verdict and
-# write verify/report.{json,txt}. Exit 0 only when the expectation is met; with
-# --negative the expectation inverts, so a passing gate there is a bug.
+# make verify (D9): build every target, boot QEMU, assert the verdict and write
+# verify/report.{json,txt}. Exit 0 only when the expectation is met; --negative
+# inverts the expectation, so a pass there is a bug.
 set -u
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -71,7 +71,7 @@ if [ "$mode" = suite ]; then
     fi
 fi
 
-# M1.5 x86_64 smoke path (docs/x86_64-boot.md): compile-only check, image build,
+# M1.5 x86_64 boot path (docs/x86_64-boot.md): compile-only check, image build,
 # then boot. A pass is raw QEMU status 33 plus both serial markers. --negative
 # exercises the riscv64 bad boot only, so the x86 phases report skipped there.
 x86_check=skipped
@@ -169,7 +169,7 @@ fi
 if [ "$mode" = negative ]; then
     if [ "$verdict" = pass ]; then
         verdict=unexpected-pass
-        reason="a failing boot was expected, but the gate passed"
+        reason="a failing boot was expected, but the run passed"
     else
         verdict=fail-as-expected
     fi

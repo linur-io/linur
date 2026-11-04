@@ -66,7 +66,7 @@ static SUCC_TESTS: &[(&str, &str, &str, &str, i32)] = &[
     ("usertests_simple\0", "\0", "\0", "\0", 0),
     // M1.3a: EFAULT/EINVAL/ENOSYS negative cases
     ("syscall_errors\0", "\0", "\0", "\0", 0),
-    // M2.1: the re-landed lab programs (docs/reland.md §9)
+    // M2.1: the restored lab programs (docs/reland.md §9)
     ("mmap0\0", "\0", "\0", "\0", 0),
     ("mmap3\0", "\0", "\0", "\0", 0),
     ("unmap\0", "\0", "\0", "\0", 0),
@@ -78,7 +78,7 @@ static SUCC_TESTS: &[(&str, &str, &str, &str, i32)] = &[
     ("ch5_setprio\0", "\0", "\0", "\0", 0),
     ("ch5_stride\0", "\0", "\0", "\0", 0),
     ("trace_test\0", "\0", "\0", "\0", 0),
-    // M2.2: the VFS with paths seed suite (docs/vfs.md §12)
+    // M2.2: the VFS with paths suite (docs/vfs.md §12)
     ("path_test\0", "\0", "\0", "\0", 0),
     ("dir_test\0", "\0", "\0", "\0", 0),
     ("link_test\0", "\0", "\0", "\0", 0),
@@ -87,7 +87,7 @@ static SUCC_TESTS: &[(&str, &str, &str, &str, i32)] = &[
     ("stat_test\0", "\0", "\0", "\0", 0),
     ("open_flags_test\0", "\0", "\0", "\0", 0),
     ("cloexec_test\0", "\0", "\0", "\0", 0),
-    // M2.3: permissions, mounts and /dev seed suite (docs/perm.md §11)
+    // M2.3: permissions, mounts and /dev suite (docs/perm.md §11)
     ("perm_test\0", "\0", "\0", "\0", 0),
     ("dev_test\0", "\0", "\0", "\0", 0),
     ("mount_test\0", "\0", "\0", "\0", 0),

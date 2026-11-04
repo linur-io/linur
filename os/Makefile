@@ -108,7 +108,7 @@ run-inner: qemu-version-check build
 # the usertests suite, and the serial console is teed to $(SERIAL_LOG) as it
 # runs, so a crash or a timeout still leaves the whole log. Exits 0 iff QEMU
 # exits 0; make itself reports a failed recipe as status 2, so the raw QEMU
-# status is also written to $(SERIAL_LOG).status for the gate.
+# status is also written to $(SERIAL_LOG).status for `make verify`.
 # --foreground keeps QEMU in the terminal's process group, so Ctrl-C reaches it
 # instead of only killing the pipeline around it.
 test: TEST = 1

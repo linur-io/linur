@@ -25,7 +25,7 @@ pushall.sh
 # Development notes for the milestone write-ups; never tracked.
 /notes/
 
-# Machine-gate artifacts (serial log + report).
+# make verify artifacts (serial log + report).
 /verify/
 
 # Local coding-agent docs and config

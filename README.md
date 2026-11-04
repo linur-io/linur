@@ -5,12 +5,12 @@
 linur is a from-scratch reimplementation of a Linux-0.11-class kernel in Rust: 0.11's
 subsystem inventory and user-visible experience, implemented behind a modern
 Linux-shaped interface — Linux syscall numbers, errno returns, ELF executables, with C
-admitted only for small leaf modules. The point is that ordinary test oracles can be
-borrowed instead of invented.
+admitted only for small leaf modules. Ordinary test oracles can be reused as they
+are, so none has to be written here.
 
 ## Lineage
 
-linur is seeded from the rCore v3 tutorial code and inherits its GPLv3 license; see
+linur starts from the rCore v3 tutorial code and inherits its GPLv3 license; see
 [NOTICE](NOTICE) and [docs/spec/01-rCore-vs-linux011.md](docs/spec/01-rCore-vs-linux011.md)
 Appendix A for the recovered lab commits the porting work reads from.
 
@@ -24,9 +24,9 @@ to M6 (0.11 parity, v1.0).
 Prerequisites: the pinned Rust toolchain from
 [rust-toolchain.toml](rust-toolchain.toml) with the `x86_64-unknown-none`
 target (`rustup target add x86_64-unknown-none`, for the compile-only check and
-the smoke path), `clang` (the C frame allocator in `alloc/` is compiled by
+the x86_64 boot path), `clang` (the C frame allocator in `alloc/` is compiled by
 `os/build.rs`; an unversioned or versioned `clang` is found automatically),
-`qemu-system-riscv64` >= 7, and `qemu-system-x86_64` for the smoke path. A fresh
+`qemu-system-riscv64` >= 7, and `qemu-system-x86_64` for the x86_64 boot path. A fresh
 clone needs `git submodule update --init` for `alloc/` and `fs/`.
 
 ```sh
@@ -48,9 +48,9 @@ suite in QEMU and exits 0 only if every expected success and every expected fail
 holds. Packing never writes into the cargo target directory, so a run cannot corrupt
 the cache.
 
-`make verify`, from the repository root, is the machine gate: the riscv64 suite
-plus the x86_64 smoke path (`x86-boot/`: own loader → long mode → clean exit) and
-the x86_64 compile-only check, with `verify/report.json` as the artifact.
+`make verify`, from the repository root, builds every target, runs the riscv64
+suite, and boots the x86_64 boot path (`x86-boot/`: loader → long mode → clean
+exit) after a compile-only check. It writes `verify/report.json`.
 
 ## Debugging
 

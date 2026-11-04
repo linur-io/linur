@@ -24,7 +24,7 @@
 # Cargo workspace yet (the split is M5.2), so the check runs once per manifest: os,
 # user, fs, elf, hal, x86-boot and heap. The filesystem crate's manifest lives in the
 # fs/ submodule since M2.7; easy-fs-fuse is host-only tooling outside the D7 claim and
-# is deliberately not a target — its clap closure is not ledgered here.
+# is deliberately not a target — its clap closure has no row in DEPENDENCIES.md.
 #
 # Checked with cargo-deny 0.20.2 on those seven manifests: licenses, bans, sources and
 # advisories all pass. The advisory database was cloned into a writable CARGO_HOME
@@ -65,7 +65,7 @@ allow = [
     "os",
     "user_lib",
     "easy-fs",
-    # M1.5: the HAL seam and the x86_64 smoke path, both ours.
+    # M1.5: the hal interface and the x86_64 boot path, both ours.
     "hal",
     "x86-boot",
     # M2.5: our own ELF parser.
@@ -91,9 +91,9 @@ allow = [
     "sbi-spec",
     "spin",
 ]
-# Crates whose Tier-2 removal has landed. A retired crate is banned outright so that
-# it cannot silently return: M2.4 retired the block driver and the log facade, M2.5
-# the ELF parser, M2.6 the heap allocator.
+# Crates removed from Tier 2. A removed crate is banned outright so that it cannot
+# return by accident: M2.4 removed the block driver and the log facade, M2.5 the ELF
+# parser, M2.6 the heap allocator.
 deny = [
     "buddy_system_allocator",
     "log",
@@ -115,8 +115,8 @@ unused-allowed-source = "allow"
 
 [advisories]
 db-urls = ["https://github.com/rustsec/advisory-db"]
-# Tier-2 crates are retired by the ledger, not by advisory status, so unmaintained
-# advisories only fail the check for crates we publish ourselves.
+# A Tier-2 crate is removed on the schedule in DEPENDENCIES.md; its maintenance status
+# does not change that, so unmaintained advisories only fail for crates we publish.
 unmaintained = "workspace"
 # M2.5 removed the RUSTSEC-2025-0018 ignore together with xmas-elf, the crate it
 # described: the kernel now parses images with our own elf crate.

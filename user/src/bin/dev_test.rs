@@ -56,7 +56,7 @@ pub fn main() -> i32 {
     t.check("stat /dev", stat("/dev\0", &mut st) == 0);
     t.check("/dev is a directory", st.mode & S_IFMT == S_IFDIR);
 
-    // The seed nodes report S_IFCHR, mode 0o666 and their device number.
+    // The /dev nodes report S_IFCHR, mode 0o666 and their device number.
     t.check("stat /dev/null", stat("/dev/null\0", &mut st) == 0);
     t.check("/dev/null is S_IFCHR|0o666", st.mode == S_IFCHR | 0o666);
     t.check(

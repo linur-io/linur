@@ -55,14 +55,14 @@ jobs:
       - name: Lint
         run: make lint
 
-      - name: Machine gate
+      - name: Verify
         run: make verify
 
-      # The gate must fail on a known-bad boot; the target exits 0 when it did.
-      - name: Negative gate
+      # `make verify` must fail on a known-bad boot; the target exits 0 when it did.
+      - name: Verify (negative)
         run: make verify-negative
 
-      - name: Upload the gate report
+      - name: Upload the verify report
         if: always()
         uses: actions/upload-artifact@v4
         with:

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The architecture seam: the two primitives both kernels need before anything
-//! else exists. Implementations live next to the hardware they wrap.
+//! The two primitives both kernels need before anything else exists.
+//! Implementations live next to the hardware they wrap.
 #![no_std]
 #![deny(missing_docs)]
 

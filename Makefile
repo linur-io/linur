@@ -1,15 +1,15 @@
-# linur machine gate (D9): build every target, boot QEMU, assert the verdict,
-# and write verify/report.{json,txt}. The work lives in scripts/verify.sh.
+# `make verify` (D9): build every target, boot QEMU, assert the verdict, and
+# write verify/report.{json,txt}. The work lives in scripts/verify.sh.
 verify:
 	@sh scripts/verify.sh
 
-# The gate must fail on a known-bad boot; exits 0 when it observed the failure.
+# It must fail on a known-bad boot; exits 0 when it observed the failure.
 verify-negative:
 	@sh scripts/verify.sh --negative
 
-# Static checks. clippy is a hard gate for the kernel crates; the 55 user
-# programs are fixtures until the own libc lands (M3.3), so theirs is advisory.
-# hal and x86-boot are M1.5's crates; the smoke path must also clippy for its
+# Static checks. clippy fails the build for the kernel crates; the 55 user
+# programs are fixtures until our libc lands (M3.3), so theirs is advisory.
+# hal and x86-boot are M1.5's crates; the boot path must also clippy for its
 # own target, since it is no_std.
 lint:
 	cd os && cargo fmt --check && cargo clippy -- -D warnings

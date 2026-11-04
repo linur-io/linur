@@ -11,18 +11,18 @@ for the host while building them — with versions as pinned in the tracked
   purpose covers one of those is a violation awaiting its removal milestone, and is
   marked as such below.
 * **Tier 1 — permanently allowed** (architecture wrappers, `bitflags`, `cfg-if`).
-* **Tier 2 — temporary**, each with the milestone step that retires it. Removal deletes
+* **Tier 2 — temporary**, each with the milestone step that removes it. Removal deletes
   the crate from `Cargo.toml` and its row from this file in the same PR (roadmap §1
   rule 6), and adds it to `deny.toml`'s `[bans] deny` list so it cannot return.
 
 A crate that D7 does not name inherits the tier of the crate that pulls it in, because
-it cannot be retired on its own. `deny.toml` carries the same crate names in its
+it cannot be removed on its own. `deny.toml` carries the same crate names in its
 `[bans] allow` set (plus our own Tier-0 crates, which cargo-deny also requires to be
-listed), so "no crate without a row here" is machine-checked; versions live only in the
+listed), so "no crate without a row here" is checked by `cargo deny`; versions live only in the
 tracked lock files and in this table.
 
 Two Tier-1 entries of D7 have no row because nothing pulls them in yet: `x86_64` (the
-M1.5 smoke path is hand-written assembly plus our own code; the full port that pulls
+M1.5 boot path is hand-written assembly plus our own code; the full port that pulls
 the crate in is M5.4) and `cfg-if` (reached only from host-only tooling today). The
 M1.5 crates add no third-party dependency — `hal` is dependency-free and `x86-boot`
 depends only on `hal` — and both are our own Tier-0 crates, so `deny.toml` lists them
