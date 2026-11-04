@@ -18,7 +18,7 @@ Out: virtual memory, page tables and every mapping (unchanged by this step); fra
 *sharing* policy — COW, refcount bumps, demand paging (M4.1/M4.2, §9); a boot-time
 allocator test program (the 77-test suite is the integration test); `lazy_static` and
 the `spin 0.9.9` it pulls in (open D7 gap, `DEPENDENCIES.md`); the x86_64 kernel
-(M5.4 — its allocator wiring is part of that port, not this step).
+(M5.4; its allocator wiring belongs to that port).
 
 ## 2. Why C, and where the line sits
 
@@ -42,15 +42,15 @@ Rust provides the memory — the map itself and the frame zeroing — and owns t
 | `int frame_free(unsigned long ppn)` | `-1` when `ppn` is outside `[first, end)` or its byte is already 0; otherwise decrements the count and returns 0. |
 
 The map has one byte per frame **indexed by `ppn - first`**, so its size is the
-allocatable window, not the physical address space: 32 KiB today (§4). A byte is an
-owner count, not a flag: 0 is free, 1 is owned, and 2 is already a legal value for a
+allocatable window: 32 KiB today (§4). The physical address space does not size it.
+A byte is an owner count: 0 is free, 1 is owned, and 2 is already a legal value for a
 shared frame — M4.1 adds the two calls that raise and lower it at a new submodule tag
 without touching this shape.
 
 The shim is the only caller and the only place the C is trusted: `frame_alloc()`
 still returns `Option` and its user still `unwrap`s (unchanged from M1), and
 `frame_free` returning `-1` panics with the same message the stack allocator used,
-because an invalid free is an allocator bug, not a recoverable error.
+because an invalid free is an allocator bug and there is nothing to recover from.
 
 ## 4. Memory layout and the lock
 
@@ -62,9 +62,10 @@ be handed out: `FRAME_MAP ⊂ [0, ekernel)` holds by construction, and `spec/01`
 bookkeeper in C.
 
 `MEMORY_START` is new board knowledge (`os/src/boards/qemu.rs`). A map covering the
-whole address space instead would waste 512 KiB of `.bss` on the hole below RAM, and
-indexing from RAM base rather than from `first` keeps the array a compile-time
-constant — `ekernel` is a link symbol, not a constant.
+whole address space would waste 512 KiB of `.bss` on the hole below RAM, and indexing
+from the RAM base keeps the array a compile-time constant. Indexing from `first`
+cannot keep it constant: `ekernel` is a link symbol, and a link symbol is not a
+constant.
 
 Locking stays in Rust: the C module is not reentrant and has no lock. The shim takes
 `SpinMutex<()>` (`os/src/sync/spinlock.rs`) around every call, exactly as M2.4's block
@@ -115,7 +116,7 @@ The pin workflow this step proves end to end:
 3. `git add alloc` (the gitlink) and commit with the reason for the bump.
 
 A clone without submodules fails in `build.rs` with a message naming
-`git submodule update --init`, not with a linker error.
+`git submodule update --init`. It does not reach the linker.
 
 ## 7. Tests
 
@@ -125,23 +126,23 @@ order, reuse after free, out-of-range and double free, a shared frame's count re
 0, re-init, exhaustion of a 1024-frame range, and a randomized soak against a
 reference model.
 
-On this side the integration test is the existing gate: every process, page table,
-trap context and eager `fork` in the 77-test suite allocates and frees frames through
-the C module, and `make verify` boots it. The two heaps have host tests of their own in
-`heap/tests/` (reuse, coalescing, alignment, exhaustion, randomized soak), which
-`verify.sh` runs next to `elf`'s.
+On this side the integration test is the existing acceptance run: every process, page
+table, trap context and eager `fork` in the 77-test suite allocates and frees frames
+through the C module, and `make verify` boots it. The two heaps have host tests of
+their own in `heap/tests/` (reuse, coalescing, alignment, exhaustion, randomized
+soak), which `verify.sh` runs next to `elf`'s.
 
 ## 8. Removal ledger
 
 `buddy_system_allocator` leaves `os/Cargo.toml` and `user/Cargo.toml` in this step
 together with its `DEPENDENCIES.md` row, its `Cargo.lock` entries, `spin 0.7.2` (its
 only user), and `deny.toml` gains a ban so it cannot return. `spin 0.9.9` remains
-through `lazy_static`'s `spin_no_std` feature — the open D7 gap already recorded, not a
-regression.
+through `lazy_static`'s `spin_no_std` feature — the open D7 gap already recorded, so it
+is not a regression.
 
 ## 9. Extension point (M4.1)
 
 COW needs `frame_get(ppn)` (raise the count, return it) and `frame_put(ppn)` (lower it,
-report whether the frame is now free). Both are a few lines over the same map and land
-as a new submodule tag; `frame_free` already has the decrement shape they need.
+report whether the frame is now free). Both are a few lines over the same map and arrive
+in a new submodule tag; `frame_free` already has the decrement shape they need.
 Nothing in this contract changes.

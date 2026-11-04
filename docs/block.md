@@ -4,18 +4,19 @@ Status: interface contract for M2.4. Read with `spec/02` (M2.4), `spec/01` §3
 and §5 (F6), `spec/03` §5/§6, `docs/vfs.md` and `docs/perm.md`. M2.4 replaces the
 `virtio-drivers` crate with our own virtio-blk driver, gives the buffer cache the
 shape 0.11 has (hash queues, delayed write), stops the DMA memory from being taken
-from the page allocator, retires the `spin` crate from our own code, and closes
+from the page allocator, removes the `spin` crate from our own code, and closes
 the directory-block leak M2.2 documented.
 
 ## 1. Scope
 
-In: the own virtio-blk driver over the legacy virtio-MMIO interface; its split
-virtqueue (descriptor table, available and used rings, a descriptor free list) and
-its request control block; DMA memory in the kernel image instead of page frames;
-the kernel's own spinlock (`os/src/sync/spinlock.rs`) and the filesystem crate's own
-spinlock (`fs/src/sync.rs`); a buffer cache with hash queues, an eviction policy that
-skips pinned caches, and delayed write; `block_cache_sync_all()` as the flush the
-future `sync` call will use; directory data-block reclamation on removal.
+In: the virtio-blk driver in `os/src/drivers/block/` over the legacy virtio-MMIO
+interface; its split virtqueue (descriptor table, available and used rings, a
+descriptor free list) and its request control block; DMA memory in the kernel
+image, with no page frames taken from the allocator; the kernel's own spinlock
+(`os/src/sync/spinlock.rs`) and the filesystem crate's own spinlock
+(`fs/src/sync.rs`); a buffer cache with hash queues, an eviction policy that skips
+pinned caches, and delayed write; `block_cache_sync_all()` as the flush the future
+`sync` call will use; directory data-block reclamation on removal.
 
 Out: the `sync` syscall (M6.1, `spec/03` row 36; M2.4 delivers the flush it calls),
 a periodic flusher, IRQ-driven I/O, request batching, an elevator or read-ahead
@@ -25,10 +26,10 @@ partition tables and multiple devices (v1.0 has neither).
 ## 2. The device
 
 QEMU `virt` exposes the block drive as a **legacy (version 1)** virtio-MMIO
-device at `0x1000_1000`, already in the board's MMIO list. This is measured, not
-assumed: probing the slot on this host reports `magic 0x74726976, version 1,
+device at `0x1000_1000`, already in the board's MMIO list. This is measured on this
+host: probing the slot reports `magic 0x74726976, version 1,
 device id 2, queue_num_max 1024, blk_size 512, capacity 32768` sectors
-(`notes/m24.md` pitfall 1 has the probe and its output), the retired
+(`notes/m24.md` pitfall 1 has the probe and its output), the removed
 `virtio-drivers` crate accepted only `version == 1`, and QEMU's virtio-mmio
 presents the legacy register interface unless the machine is told otherwise.
 
@@ -56,8 +57,8 @@ Init order: status 0 (reset) → `ACKNOWLEDGE` → `ACKNOWLEDGE|DRIVER` → driv
 features 0 → `GuestPageSize` 4096 → queue 0 configured
 (`QueueNum`, `QueueAlign`, `QueuePFN`) → `...|FEATURES_OK|DRIVER_OK`. The driver
 probes the slot at construction and panics when the magic, version or device id do
-not match: there is no fallback filesystem, so a missing disk is a boot failure,
-not an error path.
+not match: there is no fallback filesystem, so a missing disk is a boot failure and
+has no error path.
 
 ## 3. Requests and the request queue
 
@@ -98,7 +99,7 @@ control block after it). Physical addresses come from the kernel page table
 (identity today). Nothing is allocated from the page-frame allocator, so the
 previous driver's `QUEUE_FRAMES` global and the frames it held disappear: the DMA
 footprint is a fixed part of the image and the "DMA frames leaked" defect is
-closed by construction rather than by a better free path. The area is a singleton,
+closed by construction; the free path is unchanged. The area is a singleton,
 like the one device.
 
 The data buffers themselves are the cache's heap buffers (kernel-mapped, one page
@@ -133,7 +134,7 @@ impl<T> SpinMutex<T> {
   deliberately separate and documented as such.
 * `spin` leaves the manifests we control: `fs/Cargo.toml` drops it, and
   `os` never listed it. The kernel graph keeps `spin 0.7.2` only inside
-  `buddy_system_allocator` (retired at M2.6) and `spin 0.9.9` inside
+  `buddy_system_allocator` (removed at M2.6) and `spin 0.9.9` inside
   `lazy_static`; `DEPENDENCIES.md` and `deny.toml` are updated to say exactly that.
   `virtio-drivers`, `volatile` and `log` leave the graph with the driver.
 
@@ -182,7 +183,7 @@ boundary and shrinks again leaks a block. M2.4 fixes it:
 
 `fs/host/tests/efs.rs`'s single `efs_test` (moved out of `easy-fs-fuse` at M2.7; see
 `notes/m23.md` pitfall 4: the block cache is process-global, so one test owns it)
-grows these cases. The host adapter's `BlockFile` counts device reads and writes.
+adds these cases. The host adapter's `BlockFile` counts device reads and writes.
 
 * **Delayed write:** create and size the file *before* the baseline, then
   overwrite the same resident blocks; the device read and write counts do not
@@ -210,7 +211,7 @@ write ~100 files with checkable content scattered over more than
 `BLOCK_CACHE_SIZE` distinct blocks, read everything back and compare, unlink half,
 re-read the rest, then remove the tree. It exercises the driver, the request
 queue, eviction and delayed write from the user side. It joins `SUCC_TESTS`, and
-the gate count grows 75 → 76 (`scripts/verify.sh`).
+the `make verify` count grows 75 → 76 (`scripts/verify.sh`).
 
 ## 11. Deliberately not in M2.4
 

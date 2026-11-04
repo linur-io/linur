@@ -1,8 +1,8 @@
-# linur — the own ELF loader (M2.5)
+# linur — our ELF loader (M2.5)
 
 Status: interface contract for M2.5. Read with `spec/02` (M2.5), `spec/01` §3/§5
 (F2), `spec/03` §3/§8/§9, `docs/vfs.md` (exec) and `docs/perm.md` (the EACCES rule
-for a non-regular image). M2.5 replaces `xmas-elf` with an own parser, adds
+for a non-regular image). M2.5 replaces `xmas-elf` with our own parser, adds
 `#!` scripts and `envp`, and makes every malformed image fail with `ENOEXEC`.
 
 The parsing half lives in a new in-tree crate `elf/` so it can be tested on the
@@ -172,7 +172,8 @@ truncated header, `e_phoff` past EOF, `e_phentsize` wrong, `filesz > memsz`,
 must be skipped, and a `PT_INTERP` image that parses and reports its interpreter
 (the kernel refuses to run it).
 
-**Kernel program** `user/src/bin/elf_test.rs` (+1 in `SUCC_TESTS`, gate 76 → 77):
+**Kernel program** `user/src/bin/elf_test.rs` (+1 in `SUCC_TESTS`, `make verify`
+76 → 77):
 crafts the defective images into regular files and asserts `exec` fails with
 `ENOEXEC` for each; `#!/hello_world` and `#!/hello_world 7` run the interpreter
 (fork + wait, child exit 0); `#!/no_such_interp` is `ENOENT`; and the helper
@@ -184,7 +185,7 @@ crafts the defective images into regular files and asserts `exec` fails with
 * `xmas-elf` and `zero` leave `os/Cargo.toml` and the graph; `DEPENDENCIES.md`
   rows go, `deny.toml` moves both names to `[bans] deny`, and the
   `RUSTSEC-2025-0018` ignore is removed with the crate it described.
-* `elf` is an own Tier-0 crate: it joins `deny.toml`'s allow list, `make lint`
+* `elf` is a Tier-0 crate of our own: it joins `deny.toml`'s allow list, `make lint`
   (`cargo fmt --check` and `clippy --all-targets -- -D warnings`) and
   `make verify`'s host-test phase (`cargo test`).
 * **Extraction stance.** The crate is written in the extractable shape (no_std

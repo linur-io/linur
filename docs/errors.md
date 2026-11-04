@@ -8,7 +8,7 @@ can panic the kernel with a bad argument.
 ## 1. What changes
 
 * A user pointer is validated before the kernel dereferences it. An invalid
-  argument produces a negative error return instead of a panic.
+  argument produces a negative error return; nothing panics.
 * M1.3a introduced three error numbers (M1.3b added the rest, §6):
 
 | name | value | returned when |
@@ -53,12 +53,13 @@ Rules:
    even when they share the user page table.
 4. No S-mode page fault is possible on the user-memory path: a range that fails
    validation is never dereferenced. Traps taken in S-mode still panic
-   (`trap_from_kernel`), and that panic now means a kernel bug, not a user error.
+   (`trap_from_kernel`), and that panic now means a kernel bug; a user error does
+   not reach it.
 
-Why software validation instead of an exception fixup table: on riscv64 the page
-table is the authoritative map, so validation is exact and cheap; a fixup table
-becomes necessary only when a translation can fail for reasons the page table
-does not show — demand paging (M4.2) and COW write faults (M4.1).
+Why software validation: on riscv64 the page table is the authoritative map, so
+validation is exact and cheap. An exception fixup table becomes necessary only when
+a translation can fail for reasons the page table does not show — demand paging
+(M4.2) and COW write faults (M4.1).
 
 ## 3. Panic paths removed
 
@@ -83,12 +84,12 @@ Every row is reachable from user space and used to kill the kernel.
 
 ## 4. Deliberately still fatal, or deferred
 
-Resource exhaustion is a policy question, not an argument-validation one, and it
-has owners elsewhere: frame allocation and kernel-heap exhaustion → M4.4. A full
-disk is still a panic — the data bitmap's allocation unwraps (`docs/block.md`
-§12) — and is unassigned after M2.4; the 32-bit file-size ceiling is unreachable
-with the current on-disk format (≈8.1 MiB per file). A trap taken in S-mode is a
-kernel bug and must stay a panic.
+Resource exhaustion is a policy question, and no argument-validation rule decides
+it; the owners are elsewhere: frame allocation and kernel-heap exhaustion → M4.4.
+A full disk is still a panic — the data bitmap's allocation unwraps
+(`docs/block.md` §12) — and is unassigned after M2.4; the 32-bit file-size ceiling
+is unreachable with the current on-disk format (≈8.1 MiB per file). A trap taken in
+S-mode is a kernel bug and must stay a panic.
 
 ## 5. Negative tests
 
@@ -120,7 +121,7 @@ table is per architecture — `os/src/syscall/table.rs` holds the riscv64 table
 | −3 | `ESRCH` | `kill`/`waittid`: no such process or thread |
 | −6 | `ENXIO` | `open` of a character or block device node, or of a FIFO inode: no device table until M3.1, no pipe file until M6.2 (`docs/perm.md` §5/§9) |
 | −7 | `E2BIG` | `exec`: the `argv` and `envp` pointers and bytes do not fit the user stack |
-| −8 | `ENOEXEC` | `exec`: an image the own parser refuses (`ElfError`), a wrong machine or non-`ET_EXEC` image, no loadable segment, out-of-range or overlapping segments, an empty `#!` interpreter, or a `#!` chain deeper than 4 (`docs/elf.md` §5/§6) |
+| −8 | `ENOEXEC` | `exec`: an image the `elf` parser refuses (`ElfError`), a wrong machine or non-`ET_EXEC` image, no loadable segment, out-of-range or overlapping segments, an empty `#!` interpreter, or a `#!` chain deeper than 4 (`docs/elf.md` §5/§6) |
 | −9 | `EBADF` | `read`/`write`/`close`/`dup`: bad descriptor |
 | −10 | `ECHILD` | `waitpid`: no such child |
 | −11 | `EAGAIN` | `waitpid`/`waittid`: child or thread has not exited |
@@ -153,5 +154,5 @@ errno — `-EAGAIN` is 11 and `-SIGSEGV` is also 11.
 failure and the reason in `errno()`. That is why most of the 55 programs needed
 no change, and it is the layer the migration touched: the `wait`/`waitpid`/
 `waittid` wrappers loop on `EAGAIN` and return `-1` otherwise; the three ch8
-deadlock tests test `errno() == EDEADLK`. `errno` is one global until the real
+deadlock tests test `errno() == EDEADLK`. `errno` is one global until the
 per-thread libc (M3.3).

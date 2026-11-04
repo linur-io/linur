@@ -5,13 +5,13 @@ Status: interface contract for M1.5. Read with `spec/02` (M1.5 deliverable),
 
 ## 1. Scope and non-goals
 
-Own loader → long mode → serial output → clean exit, booted in CI. Deliberately
+Loader → long mode → serial output → clean exit, booted in CI. Deliberately
 absent: user mode, devices beyond the 16550 UART, interrupt handling (no IDT, no
 PIC, no timer), an allocator, SMP, and any filesystem. The full port is M5.4; this
-crate is a minimal boot check and must not grow into the full port.
+crate is a minimal boot check and must not become the full port.
 
 The compile-only check `cargo check --target x86_64-unknown-none` on `hal` and
-`x86-boot` starts here and stays in the gate until M5.4.
+`x86-boot` starts here and stays in `make verify` until M5.4.
 
 ## 2. Image
 
@@ -53,13 +53,13 @@ Physical memory the payload uses (all below 1 MiB and inside the 2 MiB page):
    `rust_main`.
 
 No IDT is installed: a fault triple-faults, and QEMU runs with `-no-reboot` so the
-gate sees a termination instead of a reboot loop. No page above the first 2 MiB is
-mapped.
+`make verify` run sees a termination, with no reboot loop. No page above the first
+2 MiB is mapped.
 
-## 4. Serial contract (gate-asserted)
+## 4. Serial contract (asserted by `make verify`)
 
-COM1 (`0x3F8`), 115200 8N1, FIFO enabled, no interrupts. The smoke kernel writes
-these lines and nothing else before exiting:
+COM1 (`0x3F8`), 115200 8N1, FIFO enabled, no interrupts. The minimal boot kernel
+writes these lines and nothing else before exiting:
 
 ```
 [x86_64] long mode
@@ -67,8 +67,8 @@ these lines and nothing else before exiting:
 [x86_64] exit 0
 ```
 
-The gate asserts `[x86_64] long mode` and `[x86_64] serial ok` in the serial log
-and that the machine left through the exit device, not a timeout.
+`make verify` asserts `[x86_64] long mode` and `[x86_64] serial ok` in the serial
+log, and that the machine left through the exit device. A timeout is not an exit.
 
 ## 5. Exit contract
 
@@ -99,13 +99,13 @@ qemu-system-x86_64 -machine pc -m 128M -display none -serial stdio -no-reboot \
   -device isa-debug-exit,iobase=0x501,iosize=0x04
 ```
 
-The gate runs the compile-only check before the boot, so a compile error and a
+`make verify` runs the compile-only check before the boot, so a compile error and a
 boot failure are reported separately.
 
-## 7. Why an own loader
+## 7. Why our own loader
 
 D3 makes the x86_64 boot chain ours and D12 makes this the early validation of the
-seam. `-kernel` with QEMU's multiboot loader would enter `_start` in 32-bit
-protected mode with someone else's mode switch, so the smoke path would never
-exercise the real-mode → protected-mode → long-mode transition we will own at
+`hal` interface. `-kernel` with QEMU's multiboot loader would enter `_start` in
+32-bit protected mode with someone else's mode switch, so the boot path would never
+exercise the real-mode → protected-mode → long-mode transition we will write at
 M5.4. The MBR plus payload above is the smallest chain that does.

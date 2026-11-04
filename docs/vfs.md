@@ -2,7 +2,7 @@
 
 Status: interface contract for M2.2, updated by M2.3, M2.4 and M2.5.
 `docs/perm.md` is the M2.3 contract, `docs/block.md` the M2.4 one and
-`docs/elf.md` the M2.5 one (own ELF parser, `envp`, `#!` scripts). Read with
+`docs/elf.md` the M2.5 one (the `elf` parser, `envp`, `#!` scripts). Read with
 `spec/02` (M2.2–M2.5), `spec/01` §4/§5, `docs/errors.md` and `docs/reland.md`.
 M2.2 replaces the single-name lookup over one global inode with superblock, dentry
 and inode objects, a path walker, a per-process cwd, the directory operations,
@@ -17,10 +17,10 @@ Linux-exact `open` flags; fd semantics including `CLOEXEC`; `stat`, `fstat`,
 `lseek`; hard-link counts (`nlink`) on disk. M2.3 adds the inode metadata
 (`mode`/`uid`/`gid`, device number), the permission checks,
 `chmod`/`chown`/`umask`/`access`/`mknod`, a mount table holding one filesystem
-and the `/dev` skeleton. M2.4 adds the block layer below all of it: our own
-virtio-blk driver and the hash-queue buffer cache with delayed write. M2.5 adds the
-own ELF loader behind `exec`/`execve`, with `envp` and `#!` scripts
-(`docs/elf.md`).
+and the `/dev` directory with its device nodes. M2.4 adds the block layer below all
+of it: our own virtio-blk driver and the hash-queue buffer cache with delayed write.
+M2.5 adds the ELF loader in `elf/` behind `exec`/`execve`, with `envp` and `#!`
+scripts (`docs/elf.md`).
 
 Out: `mount()`/`umount()` and `chroot` (M6.1); the device table and the real
 devices (M3.1/M6.2); timestamps (M3.5); symlinks (DEFER); pipe SIGPIPE (M6.2); a
@@ -141,7 +141,7 @@ Rules these methods must keep:
   root-only helpers are replaced by the API above; nothing outside easy-fs may
   call them afterwards.
 * The packing tool creates every app as `S_IFREG` with `0o755` and then the
-  `/dev` skeleton of `docs/perm.md` §9 through the same API.
+  `/dev` directory and its device nodes (`docs/perm.md` §9) through the same API.
 
 ## 4. Kernel objects and API
 
@@ -349,7 +349,7 @@ IsDirectory→`EISDIR`, InvalidName→`EINVAL` (a name that exceeds the limits i
 `ENAMETOOLONG`, decided in the kernel before the disk call). M2.3 adds `EPERM` −1,
 `ENXIO` −6 and `EACCES` −13, decided in the kernel (`docs/perm.md` §10).
 
-## 12. Seed regression suite
+## 12. Initial regression tests
 
 Added to `user/src/bin` and to `usertests.rs` (all success unless noted):
 `path_test` (absolute/relative, `.`, `..`, `chdir`, `getcwd`, `ENOENT`,
@@ -361,21 +361,21 @@ Added to `user/src/bin` and to `usertests.rs` (all success unless noted):
 `open_flags_test` (`O_EXCL`, `O_TRUNC`, `O_APPEND`, `EISDIR`, `ENOENT`,
 `EINVAL`), `cloexec_test` plus its helper `cloexec_child` (a `CLOEXEC` fd is
 closed by `exec`, a plain one survives). `cloexec_child` is spawned by
-`cloexec_test`, never run standalone. The 64 existing tests stay green; the gate
-count grows by the new suite members. M2.3 adds `perm_test`, `dev_test` and
-`mount_test` (`docs/perm.md` §11) for 75, and M2.4 adds `disk_stress_test`
-(`docs/block.md` §10) for 76.
+`cloexec_test`, never run standalone. The 64 existing tests keep passing; the
+`make verify` count grows by the new suite members. M2.3 adds `perm_test`,
+`dev_test` and `mount_test` (`docs/perm.md` §11) for 75, and M2.4 adds
+`disk_stress_test` (`docs/block.md` §10) for 76.
 
 ## 13. Deliberately not in the VFS yet
 
 Permissions, modes, device nodes and the mount table left this section in M2.3
 (`docs/perm.md`), and the buffer cache and the block driver in M2.4
 (`docs/block.md`): the checks, `chmod`/`chown`/`umask`/`access`/`mknod`, the
-one-filesystem mount table in `os/src/fs/mount.rs`, the `/dev` skeleton, the
-hash-queue cache with delayed write and the own virtio-blk driver are all in. Still
-out: `mount()`/`umount()` and per-inode superblock back-pointers (M6.1), a dentry
-cache (not scheduled), symlinks (DEFER). The `Dentry` shape did not change; the
-walker still never crosses a mount point.
+one-filesystem mount table in `os/src/fs/mount.rs`, the `/dev` directory and its
+device nodes, the hash-queue cache with delayed write and the virtio-blk driver in
+`os/src/drivers/block/` are all in. Still out: `mount()`/`umount()` and per-inode
+superblock back-pointers (M6.1), a dentry cache (not scheduled), symlinks (DEFER).
+The `Dentry` shape did not change; the walker still never crosses a mount point.
 
 ## 14. User library API
 

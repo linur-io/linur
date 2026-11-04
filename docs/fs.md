@@ -9,13 +9,13 @@ reuses). M2.7 is structural: the kernel's filesystem crate moves out to
 ## 1. Scope
 
 In: the repository split (`easy-fs` → `linur-io/fs`, mounted at `fs/`); the std
-adapter crate that carries the host tests; the kernel's path dependencies and gate
-wiring; the removal of the crate directory from the kernel tree.
+adapter crate that carries the host tests; the kernel's path dependencies and the
+`make verify` wiring; the removal of the crate directory from the kernel tree.
 
 Out: any change to the on-disk format, the VFS, the cache or the driver (M2.2–M2.5
 own those; this step moves files and changes no behaviour). The packer
-(`easy-fs-fuse`) stays in the kernel tree: it is build tooling for `fs.img`, not the
-filesystem. The `fs` repository is not pushed in this step (see §6).
+(`easy-fs-fuse`) stays in the kernel tree: it is build tooling for `fs.img` and
+holds no filesystem code. The `fs` repository is not pushed in this step (see §6).
 
 ## 2. What moves, what stays
 
@@ -24,7 +24,7 @@ filesystem. The `fs` repository is not pushed in this step (see §6).
 | `easy-fs/` (no_std crate, 8 source files, 1,600 lines) | `fs/` submodule of `linur-io/fs`, package name unchanged (`easy-fs`), so `use easy_fs::...` in the kernel does not change |
 | `easy-fs-fuse/src/main.rs`: packer **and** the single host test | packer stays in the kernel tree; the test moves to `fs/host/tests/efs.rs` |
 | `easy-fs-fuse`'s private file-backed `BlockDevice` | `easy-fs-host::BlockFile`, shared by the test and the packer |
-| `cargo test` inside `easy-fs-fuse` as the gate's filesystem host test | `cargo test --workspace` inside `fs/`, run by the same gate phase |
+| `cargo test` inside `easy-fs-fuse` as `make verify`'s filesystem host test | `cargo test --workspace` inside `fs/`, run by the same `make verify` phase |
 | `rand` in `easy-fs-fuse` (test-only) | gone: the moved test generates its digits from a three-line xorshift |
 
 The repository keeps its own CI (fmt, clippy, workspace tests, and a riscv64
@@ -76,8 +76,8 @@ impl easy_fs::BlockDevice for BlockFile { /* seek + one exact block, counted */ 
 
 The counters are not decoration: the cache tests assert that a delayed write touches
 no device and that a dirty block is served from the cache, which is only observable
-through the device. They live in the adapter because they are host-test concerns, not
-filesystem state.
+through the device. They live in the adapter because they are host-test concerns,
+and the filesystem does not track them.
 
 ## 5. The kernel side
 
@@ -86,10 +86,11 @@ filesystem state.
   `easy-fs-host = { path = "../fs/host" }`; `rand` leaves (the packer never used it —
   only the test did).
 - `easy-fs-fuse/src/main.rs` loses the device, the test and the test-only imports;
-  the packer keeps its argument handling, the stage contract and the `/dev` skeleton.
-- Root `Makefile` lint and `.github/workflows/ci.yml` point at `fs/` instead of
-  `easy-fs/`; the cache lists `fs/target` and `fs/host/target` (the generic
-  `**/target/` ignore already covers both).
+  the packer keeps its argument handling, the stage contract and the `/dev`
+  directory with its device nodes.
+- Root `Makefile` lint and `.github/workflows/ci.yml` point at `fs/`; the old
+  `easy-fs/` path is gone. The cache lists `fs/target` and `fs/host/target` (the
+  generic `**/target/` ignore already covers both).
 - `scripts/verify.sh`: the host-test phase runs `cargo test --workspace` in `fs/`;
   the packer still has to build because `make fs-img` runs it.
 
@@ -118,7 +119,7 @@ cd <linur-io/fs clone> && git push origin main v0.1.0
 No kernel commit is needed to complete the pin: `.gitmodules` and the submodule's
 own `origin` both name the HTTPS URL even though the mount fetched through a local
 rewrite, so a later `git submodule update` and CI resolve it as soon as the push
-lands.
+goes through.
 
 ## 7. Tests
 
@@ -136,5 +137,6 @@ It stays one test on purpose: the block cache is a process-wide singleton
 blocks. A single serial test is what makes the device-count assertions meaningful —
 the same constraint `notes/m23.md` pitfall 4 recorded when the cache was rewritten.
 
-The gate phase is unchanged in meaning: host tests green means the moved test green.
+The `make verify` phase is unchanged in meaning: the host tests passing means the
+moved test passing.
 `make verify` still builds the packer and boots the 77-test suite on the new image.

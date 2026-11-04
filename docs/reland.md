@@ -1,17 +1,17 @@
-# linur — the re-landed lab calls and the stride scheduler (M2.1)
+# linur — the restored lab calls and the stride scheduler (M2.1)
 
 Status: interface contract for M2.1. Read with `spec/02` (M2.1), `spec/01` §4 and
 Appendix A (the reference commits) and `docs/errors.md` (the errno ABI). The port is
-by semantics, not a cherry-pick: the reference diffs target the ch3–ch5 trees and
-only say what the features did.
+by semantics: no commit is cherry-picked, and the reference diffs target the ch3–ch5
+trees and only say what the features did.
 
 ## 1. Scope
 
 In: `brk`, `mmap`, `munmap`, `dup2`, `spawn`, `sys_trace`, the stride scheduler
-and `set_priority`; the recovered lab programs become the seed regression suite
+and `set_priority`; the recovered lab programs become the initial cases of the regression suite
 (`spec/02` M2.1), and the stride scheduler is the final one (DELTA F14).
 
-Out: `stat`/`fstat`/`link`/`unlink`/`lseek` (M2.2, on the real VFS), COW and demand
+Out: `stat`/`fstat`/`link`/`unlink`/`lseek` (M2.2, on the VFS), COW and demand
 paging (M4.1/M4.2), real `mmap` semantics with fd/offset/shared pages (M4.3), and the
 explicit OOM policy (M4.4).
 
@@ -52,7 +52,7 @@ empty there and grows upward eagerly.
   runs before any page is mapped, so a refused call changes nothing.
 * Pages are allocated eagerly, as everywhere in M1 (`spec/01` §5 F3). A request that
   exhausts physical memory therefore panics through `frame_alloc().unwrap()`; that is
-  the known limitation the M4.4 OOM policy removes, not an M2.1 task.
+  a known limitation that the M4.4 OOM policy removes; this is not an M2.1 task.
 * M4.3 replaces the eager grow with demand paging; the user-visible contract above
   stays.
 
@@ -142,7 +142,7 @@ The FIFO ready queue is replaced by a stride scheduler, which is the final algor
   worth 15 stride units. It lives in `config.rs` beside the other scheduler
   constants.
 
-## 9. Seed regression suite
+## 9. Regression suite
 
 The recovered lab programs are added to `user/src/bin` and to the harness:
 

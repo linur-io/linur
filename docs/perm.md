@@ -4,7 +4,7 @@ Status: interface contract for M2.3. Read with `spec/02` (M2.3), `spec/01` §4/�
 `docs/vfs.md` (M2.2) and `docs/errors.md`. M2.3 gives the filesystem the metadata
 and the checks 0.11 has: mode/uid/gid/umask on disk, the permission predicate,
 `chmod`/`chown`/`umask`/`access`/`mknod`, a mount table holding one
-filesystem, and a `/dev` skeleton whose nodes are real inodes.
+filesystem, and a `/dev` directory whose nodes are real inodes.
 
 ## 1. Scope
 
@@ -88,7 +88,7 @@ Disk inode, still exactly 128 bytes, four per 512-byte block:
   metadata header (`mode`, `uid`, `gid`, `_reserved`), so one 4-byte direct entry
   pays for the difference. The maximum file size becomes
   (26 + 128 + 16384) × 512 B ≈ 8.1 MiB; the big-file host test crosses every
-  boundary, so it must stay green.
+  boundary, so it must keep passing.
 * `uid` and `gid` are 16-bit on disk and widened to `u32` by `stat`.
 * **Device number.** For `S_IFCHR` and `S_IFBLK` inodes, `direct[0]` holds the
   device number `dev = (major << 8) | minor` and the inode never allocates a data
@@ -129,7 +129,7 @@ Rules:
 * `create` for the root inode (`EasyFileSystem::create`) writes
   `S_IFDIR | 0o755`, uid 0, gid 0.
 * The packing tool creates every app as `S_IFREG` with `0o755` and then the
-  `/dev` skeleton of §9 from the same API.
+  `/dev` directory and its device nodes (§9) from the same API.
 
 ## 5. Kernel objects and API
 
@@ -167,9 +167,9 @@ umask. A special file (`S_IFCHR`, `S_IFBLK`, `S_IFIFO`) opens with `ENXIO`: ther
 is no device table until M3.1 and no pipe-file until M6.2, and pretending
 otherwise would be the dishonesty this milestone avoids. The permission check
 runs before that type dispatch, so a caller that may not read a device node gets
-`EACCES`, not `ENXIO` (nothing observes the difference while every process is
-root). `O_TRUNC` and `O_DIRECTORY` keep their M2.2 meaning for regular files and
-directories.
+`EACCES`; only a caller that may read it gets `ENXIO` (nothing observes the
+difference while every process is root). `O_TRUNC` and `O_DIRECTORY` keep their
+M2.2 meaning for regular files and directories.
 
 `os/src/fs/mount.rs` (new) owns the mount table:
 
@@ -221,7 +221,7 @@ granted and only two refusals are observable: `exec` of a non-regular file is
 That is the same user-visible behaviour as 0.11, whose processes are all root and
 whose `suser()` is always true; the deny path becomes observable when M6.1 adds
 the credential calls. The suite therefore proves the metadata (mode, owner,
-umask, rdev, device) and the root bypass, not the denial.
+umask, rdev, device) and the root bypass; the denial path is not exercised.
 
 ## 7. Syscall table and user ABI
 
@@ -244,12 +244,12 @@ leading `dirfd` implicit (cwd-relative), as `mkdir` 34 / `unlink` 35 already do:
   leaves that half unchanged. 0.11 assigns the argument literally, so this one
   semantic difference is recorded in `spec/01` §4.
 * `access` requires `mode` to be within 0o7, else `EINVAL`. A path that does not
-  resolve is `EACCES`, not `ENOENT`: 0.11's `sys_access` returns `-EACCES` when
-  `namei` fails, and the checklist asks for the same behaviour.
+  resolve is `EACCES`; `ENOENT` is not returned. 0.11's `sys_access` returns
+  `-EACCES` when `namei` fails, and the checklist asks for the same behaviour.
 * `open`'s `mode` and `mkdir`'s `mode` are now used (§6 of `docs/vfs.md` said
   "accepted and ignored until M2.3").
-* `exec` of a directory now returns `EACCES`, not `ENOEXEC` (the refinement
-  `docs/vfs.md` §6 promised to this milestone).
+* `exec` of a directory now returns `EACCES`; `ENOEXEC` is no longer returned (the
+  refinement `docs/vfs.md` §6 promised to this milestone).
 
 `user/src/lib.rs` gains:
 
@@ -284,7 +284,7 @@ Fields that change value in M2.3 (`docs/vfs.md` §8 keeps the layout):
 `Stdin`/`Stdout` keep `S_IFCHR | 0o666` with `st_rdev` 0 (the console is not a
 device node yet; M3.1 wires it), pipes keep `S_IFIFO | 0o600`.
 
-## 9. `/dev` skeleton
+## 9. The `/dev` directory and its device nodes
 
 The image packer creates, in every image:
 
@@ -304,9 +304,9 @@ New values, kernel and user lists must match: `EPERM` −1, `ENXIO` −6,
 `EACCES` −13. `VfsError` keeps its M2.2 mapping; `EACCES`, `EPERM` and
 `ENXIO` are decided in the kernel.
 
-## 11. Seed regression suite
+## 11. Initial regression tests
 
-Three programs join `SUCC_TESTS` and the gate count grows 72 → 75
+Three programs join `SUCC_TESTS` and the `make verify` count grows 72 → 75
 (`scripts/verify.sh`). Each prints `NAME: n/n passed` and exits 0 only when every
 case held; a failure prints the case name.
 
@@ -331,7 +331,7 @@ case held; a failure prints the case name.
   both name the root inode; `/dev` is not a separate mount (same `st_dev`, and its
   `..` names `/`); a path under a missing directory is `ENOENT`.
 
-The 72 existing tests stay green. The image format bump means the packed apps are
+The 72 existing tests keep passing. The image format bump means the packed apps are
 `0o755` and `/dev` exists in the boot images; no existing assertion changes.
 
 ## 12. Deliberately not in M2.3

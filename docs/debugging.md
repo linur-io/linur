@@ -1,7 +1,7 @@
 # Debugging linur
 
 Scope: riscv64 under QEMU 8.2.2 — the only target that runs the kernel — and the
-x86_64 smoke path (§5); the full x86_64 port is M5.4. Every claim below is either
+x86_64 boot path (§5); the full x86_64 port is M5.4. Every claim below is either
 executed on this host at M1.2, with its output shown, or marked **UNVERIFIED** with
 the reason. At M1.2 the kernel has a serial console through SBI, no tty (M3.1) and
 no display device (M3.4), so the serial log is the only runtime evidence.
@@ -31,7 +31,7 @@ so:
 * `make test` defaults to `TEST=1`; a command-line `TEST=<app>` replaces it and
   boots that program as init. `make run` keeps the interactive `initproc` shell,
   and `TEST_TIMEOUT` (default 300 s) bounds any run that never terminates, so a
-  hung suite fails with `[test] TIMEOUT` instead of blocking CI.
+  hung suite fails with `[test] TIMEOUT` and CI does not hang.
 
 `make run` stays interactive. Capture your own interactive session — serial
 output only — with:
@@ -57,17 +57,18 @@ both:
   `pkill -f qemu-system-riscv64` always works.
 * `make run [TEST=...]` — QEMU switches the terminal to raw mode (verified:
   `ICANON`, `ISIG` and `ECHO` are cleared while it runs), so **Ctrl-C and
-  Ctrl-D are forwarded to the guest console, not to the host**: they do not stop
-  the run, and a program that does not read the console (the whole suite) just
-  ignores them. Quit with **Ctrl-A then lowercase `x`**; a bare `x` and
-  uppercase `X` are not the escape (verified: only `x` exits). `Ctrl-A c`
+  Ctrl-D are forwarded to the guest console; the host terminal receives
+  neither**: they do not stop the run, and a program that does not read the
+  console (the whole suite) just ignores them. Quit with **Ctrl-A then lowercase
+  `x`**; a bare `x` and uppercase `X` are not the escape (verified: only `x`
+  exits). `Ctrl-A c`
   switches to the monitor, where `quit` exits too. If QEMU is killed hard
   (`SIGKILL`), the terminal stays raw — `stty sane` restores it. A terminal
   multiplexer that uses Ctrl-A as its prefix swallows the escape: send the
   prefix twice.
 * Keys never help when stdin is not QEMU's stdin: `make test` hands QEMU
   `/dev/null`, so `Ctrl-A` sequences cannot arrive. That is why the harness
-  needs a signal (`Ctrl-C`) rather than a guest keystroke.
+  needs a signal (`Ctrl-C`); no guest keystroke helps.
 
 ## 2. Panic and stack trace
 
@@ -242,9 +243,9 @@ Then, in gdb (**UNVERIFIED**):
 `bt` walks the same frame-pointer chain as the kernel backtrace, so it is only
 as good as `-Cforce-frame-pointers=yes`.
 
-## 5. x86_64 smoke path
+## 5. x86_64 boot path
 
-The x86_64 target boots the M1.5 smoke kernel only (own loader → long mode →
+The x86_64 target boots the M1.5 minimal boot kernel only (loader → long mode →
 serial → exit); the full port is M5.4, and `docs/x86_64-boot.md` is the contract.
 
 ```sh
@@ -255,13 +256,13 @@ make -C x86-boot test        # image + QEMU, requires status 33
 
 * `make test` writes `x86-boot/build/serial.log` and the raw QEMU status to
   `x86-boot/build/serial.log.status`; `SERIAL_LOG=<path>` overrides the log
-  (the machine gate uses `verify/x86-serial.log`).
+  (the `make verify` run uses `verify/x86-serial.log`).
 * Pass is status `33` **and** `[x86_64] long mode` plus `[x86_64] serial ok`
   in the log: `Exit::exit(0)` writes `0x10` to `isa-debug-exit`, and QEMU
   turns that into `(0x10 << 1) | 1` (`docs/hal.md` §3).
-* Status `0` is a failure, not a pass: with `-no-reboot` a guest reset (a triple
-  fault, e.g. an unmapped page) stops QEMU with 0. So is `124`
-  (`TEST_TIMEOUT`, 60 s) or any other value.
+* Status `0` means failure: with `-no-reboot` a guest reset (a triple fault,
+  e.g. an unmapped page) stops QEMU with 0. `124` (`TEST_TIMEOUT`, 60 s) and
+  every other value mean failure too.
 
 ## 6. Read the crash in this order
 
