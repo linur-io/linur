@@ -22,7 +22,7 @@
 | 条目 | Linux 0.11 | linur 目标 | 状态 |
 |---|---|---|---|
 | 启动扇区阶段 | `bootsect.s`，恰好 512 B，加载 4 个扇区 | 自有的 x86_64 加载器，不受 512 字节约束 | TODO M5.4 |
-| 机器设置 | `setup.s` 实模式：视频参数、内存大小、搬运内核镜像、GDT/IDT、CR0.PE | 长模式入口、内存探测、GDT/IDT/TSS | TODO M5.4（M1.5 的自有加载器已能进入长模式并输出串口；内存探测、IDT/TSS 等其余部分仍在 M5.4 —— `docs/x86_64-smoke.md`、`verify/x86-serial.log`） |
+| 机器设置 | `setup.s` 实模式：视频参数、内存大小、搬运内核镜像、GDT/IDT、CR0.PE | 长模式入口、内存探测、GDT/IDT/TSS | TODO M5.4（M1.5 的自有加载器已能进入长模式并输出串口；内存探测、IDT/TSS 等其余部分仍在 M5.4 —— `docs/x86_64-boot.md`、`verify/x86-serial.log`） |
 | 内存上限 | 16 MiB 物理内存上限 | 没有人为上限 | DELTA F4 |
 | 任务上限 | `NR_TASKS` 64 | 没有人为上限 | DELTA F4 |
 | 第二种架构 | 无（只有 i386） | x86_64 旗舰 + riscv64 移植，两者 CI 均绿 | TODO M5.4（自 M1.5 起 CI 运行 x86_64 冒烟路径——自有加载器 → 长模式 → 串口 → 干净退出——以及仅编译检查 `cargo check --target x86_64-unknown-none`；两种架构跑完整套件在 M5.4 —— `verify/report.json`） |
@@ -194,7 +194,7 @@ linur 有而 0.11 没有的调用：`getcwd` 17、`rename` 38（0.11 的编号 3
 |---|---|---|---|
 | 配置 | Makefile 加 `config.h` | `config/<board>.toml` → 生成的常量 | DELTA F8, TODO M5.1 |
 | 测试套件 | 源码树里没有 | `make verify` + 宿主机测试 + 用户态套件 | DONE（M2.1 新增 13 项实验回归测试；M2.2 新增 8 个 VFS 程序；M2.3 新增 `perm_test`、`dev_test` 与 `mount_test`；M2.4 新增 `disk_stress_test`，共 76 项，另有四组宿主机测试用例（延迟写、缓存命中、超过 64 块的容量、块回收）；M2.5 新增 `elf_test`，共 77 项，另有 `elf` crate 的 18 个宿主机测试用例 —— `verify/report.txt`） |
-| CI | 无 | 每个里程碑门禁，两种架构 | WIP M1.4 → DONE M5.4（自 M1.5 起按架构的能力矩阵：riscv64 完整套件、x86_64 冒烟路径（`docs/x86_64-smoke.md`）、x86_64 仅编译检查 —— `verify/report.json`；x86_64 的完整套件在 M5.4） |
+| CI | 无 | 每个里程碑门禁，两种架构 | WIP M1.4 → DONE M5.4（自 M1.5 起按架构的能力矩阵：riscv64 完整套件、x86_64 冒烟路径（`docs/x86_64-boot.md`）、x86_64 仅编译检查 —— `verify/report.json`；x86_64 的完整套件在 M5.4） |
 | 对齐证据 | — | 本文件，在每个门禁处更新 | WIP → DONE M6.4 |
 
 ## 11. 差异登记表

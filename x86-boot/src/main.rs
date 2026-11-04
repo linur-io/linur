@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The x86_64 smoke kernel: 16550 console, isa-debug-exit, and the marker
-//! sequence from `docs/x86_64-smoke.md` section 4.
+//! The x86_64 boot path: 16550 console, isa-debug-exit, and the marker
+//! sequence from `docs/x86_64-boot.md` section 4.
 #![no_std]
 #![no_main]
 

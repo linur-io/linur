@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# x86_64 smoke path: build the 33-sector boot image and boot it under QEMU.
+# x86_64 boot path: build the 33-sector boot image and boot it under QEMU.
 
 TARGET := x86_64-unknown-none
 MODE := release
@@ -39,7 +39,7 @@ preflight:
 image: preflight
 	@cargo build --release
 	@mkdir -p build
-	@$(OBJCOPY) -O binary target/$(TARGET)/$(MODE)/x86-smoke $(IMAGE)
+	@$(OBJCOPY) -O binary target/$(TARGET)/$(MODE)/x86-boot $(IMAGE)
 	@size=$$(stat -c %s $(IMAGE)); \
 	if [ $$size -gt $(IMAGE_SIZE) ]; then \
 		echo "error: payload is $$((size - 512)) bytes, the limit is $(PAYLOAD_SIZE)" >&2; \

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Image layout: MBR at 0x7c00, payload at 0x7e00. See docs/x86_64-smoke.md section 2. */
+/* Image layout: MBR at 0x7c00, payload at 0x7e00. See docs/x86_64-boot.md section 2. */
 ENTRY(_start)
 SECTIONS
 {

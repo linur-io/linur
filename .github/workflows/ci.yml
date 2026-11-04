@@ -38,7 +38,7 @@ jobs:
             easy-fs-fuse/target
             hal/target
             heap/target
-            x86-smoke/target
+            x86-boot/target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
@@ -50,7 +50,7 @@ jobs:
           if ! command -v cargo-deny >/dev/null; then
             cargo install cargo-deny --locked --version 0.20.2
           fi
-          for d in os user fs elf hal heap x86-smoke; do (cd "$d" && cargo deny check); done
+          for d in os user fs elf hal heap x86-boot; do (cd "$d" && cargo deny check); done
 
       - name: Lint
         run: make lint

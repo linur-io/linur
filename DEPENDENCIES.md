@@ -1,7 +1,7 @@
 # Dependency ledger
 
 One row per third-party crate in the `os`, `user`, `easy-fs`, `elf`, `hal`,
-`heap` and `x86-smoke` dependency graphs — direct and transitive, including the proc-macro crates compiled
+`heap` and `x86-boot` dependency graphs — direct and transitive, including the proc-macro crates compiled
 for the host while building them — with versions as pinned in the tracked
 `Cargo.lock` files. Tiers are D7 (`docs/spec/00-requirements.md` §3):
 
@@ -24,7 +24,7 @@ tracked lock files and in this table.
 Two Tier-1 entries of D7 have no row because nothing pulls them in yet: `x86_64` (the
 M1.5 smoke path is hand-written assembly plus our own code; the full port that pulls
 the crate in is M5.4) and `cfg-if` (reached only from host-only tooling today). The
-M1.5 crates add no third-party dependency — `hal` is dependency-free and `x86-smoke`
+M1.5 crates add no third-party dependency — `hal` is dependency-free and `x86-boot`
 depends only on `hal` — and both are our own Tier-0 crates, so `deny.toml` lists them
 in its allow set and they have no row here. `elf` (M2.5) and `heap` (M2.6) are in the
 same position: dependency-free Tier-0 crates of ours.
@@ -52,7 +52,7 @@ same position: dependency-free Tier-0 crates of ours.
 | bootloader/rustsbi-qemu.bin | RustSBI 0.3.1, 32 KiB | S-mode firmware the kernel boots under — **Tier-0 violation**; a vendored binary, not a crate, so it has no `deny.toml` entry | Tier 2 | Fuxi | M5.5 |
 
 **Checks.** `cargo deny check licenses bans sources advisories` is green for `os`,
-`user`, `easy-fs`, `elf`, `hal`, `heap` and `x86-smoke` with cargo-deny 0.20.2 (the
+`user`, `easy-fs`, `elf`, `hal`, `heap` and `x86-boot` with cargo-deny 0.20.2 (the
 filesystem crate's manifest has lived in the `fs` submodule since M2.7). The
 graph now carries no advisory at all: M2.4 removed `virtio-drivers`, `volatile` and
 `log`; M2.5 removed `xmas-elf` and its `zero` bound together with the

@@ -71,7 +71,7 @@ if [ "$mode" = suite ]; then
     fi
 fi
 
-# M1.5 x86_64 smoke path (docs/x86_64-smoke.md): compile-only check, image build,
+# M1.5 x86_64 smoke path (docs/x86_64-boot.md): compile-only check, image build,
 # then boot. A pass is raw QEMU status 33 plus both serial markers. --negative
 # exercises the riscv64 bad boot only, so the x86 phases report skipped there.
 x86_check=skipped
@@ -83,16 +83,16 @@ if [ "$mode" = suite ]; then
     x86_build=fail
     x86_boot_exit=missing
     x86_serial=fail
-    if (cd x86-smoke && cargo check --target x86_64-unknown-none) >"$dir/x86-check.log" 2>&1; then
+    if (cd x86-boot && cargo check --target x86_64-unknown-none) >"$dir/x86-check.log" 2>&1; then
         x86_check=pass
     fi
-    if make -C x86-smoke image >"$dir/x86-build.log" 2>&1; then
+    if make -C x86-boot image >"$dir/x86-build.log" 2>&1; then
         x86_build=pass
     fi
     # Booting a stale or missing image would be a misleading pass, so the boot
     # phase only runs after both build phases succeeded.
     if [ "$x86_check" = pass ] && [ "$x86_build" = pass ]; then
-        make -C x86-smoke test SERIAL_LOG="$root/$dir/x86-serial.log" >"$dir/x86-boot.log" 2>&1
+        make -C x86-boot test SERIAL_LOG="$root/$dir/x86-serial.log" >"$dir/x86-boot.log" 2>&1
         if [ -f "$dir/x86-serial.log.status" ]; then
             x86_boot_exit=$(cat "$dir/x86-serial.log.status")
         fi

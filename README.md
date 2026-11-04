@@ -49,7 +49,7 @@ holds. Packing never writes into the cargo target directory, so a run cannot cor
 the cache.
 
 `make verify`, from the repository root, is the machine gate: the riscv64 suite
-plus the x86_64 smoke path (`x86-smoke/`: own loader → long mode → clean exit) and
+plus the x86_64 smoke path (`x86-boot/`: own loader → long mode → clean exit) and
 the x86_64 compile-only check, with `verify/report.json` as the artifact.
 
 ## Debugging

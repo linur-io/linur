@@ -1,5 +1,5 @@
 [package]
-name = "x86-smoke"
+name = "x86-boot"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-only"

@@ -1,4 +1,4 @@
-# linur — x86_64 smoke bring-up (M1.5)
+# linur — x86_64 boot path (M1.5)
 
 Status: interface contract for M1.5. Read with `spec/02` (M1.5 deliverable),
 `spec/00` D12 and `docs/hal.md`.
@@ -8,14 +8,14 @@ Status: interface contract for M1.5. Read with `spec/02` (M1.5 deliverable),
 Own loader → long mode → serial output → clean exit, booted in CI. Deliberately
 absent: user mode, devices beyond the 16550 UART, interrupt handling (no IDT, no
 PIC, no timer), an allocator, SMP, and any filesystem. The full port is M5.4; this
-crate is a smoke test and must not grow into one.
+crate is a minimal boot check and must not grow into the full port.
 
 The compile-only check `cargo check --target x86_64-unknown-none` on `hal` and
-`x86-smoke` starts here and stays in the gate until M5.4.
+`x86-boot` starts here and stays in the gate until M5.4.
 
 ## 2. Image
 
-`x86-smoke/build/boot.img` is a raw disk of 33 sectors (16 896 bytes), booted as
+`x86-boot/build/boot.img` is a raw disk of 33 sectors (16 896 bytes), booted as
 the first hard disk:
 
 | sectors | content | linked/loaded at |
@@ -86,9 +86,9 @@ else is a failure.
 ## 6. Build and run
 
 ```sh
-make -C x86-smoke preflight   # fails when x86_64-unknown-none is not installed
-make -C x86-smoke image       # build/boot.img
-make -C x86-smoke test        # boots, writes build/serial.log, accepts status 33
+make -C x86-boot preflight   # fails when x86_64-unknown-none is not installed
+make -C x86-boot image       # build/boot.img
+make -C x86-boot test        # boots, writes build/serial.log, accepts status 33
 ```
 
 QEMU command (QEMU 8.2.2, device verified present on this host):

@@ -22,7 +22,7 @@
 # before `make verify`; the local `make lint` covers fmt and clippy only, so
 # cargo-deny stays a CI prerequisite (it needs the advisory database). There is no
 # Cargo workspace yet (the split is M5.2), so the check runs once per manifest: os,
-# user, fs, elf, hal, x86-smoke and heap. The filesystem crate's manifest lives in the
+# user, fs, elf, hal, x86-boot and heap. The filesystem crate's manifest lives in the
 # fs/ submodule since M2.7; easy-fs-fuse is host-only tooling outside the D7 claim and
 # is deliberately not a target — its clap closure is not ledgered here.
 #
@@ -67,7 +67,7 @@ allow = [
     "easy-fs",
     # M1.5: the HAL seam and the x86_64 smoke path, both ours.
     "hal",
-    "x86-smoke",
+    "x86-boot",
     # M2.5: our own ELF parser.
     "elf",
     # M2.6: our own kernel and user heap.

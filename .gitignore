@@ -14,7 +14,7 @@ user/build
 user/target/*
 user/.idea/*
 easy-fs-fuse/target/*
-x86-smoke/build/
+x86-boot/build/
 tools/
 pushall.sh
 .vscode/*.log

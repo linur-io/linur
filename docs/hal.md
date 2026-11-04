@@ -53,7 +53,7 @@ traits; they are not parallel implementations kept for the test's sake.
 * Exit-code mapping: `0` is success, non-zero is failure. The riscv64 test device
   encodes the code itself; `isa-debug-exit` has no code channel, so the x86_64
   implementation collapses failure to one value and reports success as host status
-  33 (`docs/x86_64-smoke.md` §5).
+  33 (`docs/x86_64-boot.md` §5).
 * Neither trait allocates, locks or panics. Neither trait needs interrupts enabled.
 
 ## 4. Deliberately not in this seam yet
@@ -61,4 +61,4 @@ traits; they are not parallel implementations kept for the test's sake.
 Memory and paging, traps and context switch, time, device dispatch, SMP. They are
 M5.3's subject, when both ports have a real implementation to generalise over. The
 M1.5 check that keeps this honest is the compile-only x86_64 build of `hal` and
-`x86-smoke` in the machine gate (`spec/02` M1.5).
+`x86-boot` in the machine gate (`spec/02` M1.5).

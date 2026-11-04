@@ -245,16 +245,16 @@ as good as `-Cforce-frame-pointers=yes`.
 ## 5. x86_64 smoke path
 
 The x86_64 target boots the M1.5 smoke kernel only (own loader → long mode →
-serial → exit); the full port is M5.4, and `docs/x86_64-smoke.md` is the contract.
+serial → exit); the full port is M5.4, and `docs/x86_64-boot.md` is the contract.
 
 ```sh
-make -C x86-smoke preflight   # target and llvm-objcopy present; never downloads
-make -C x86-smoke image       # build/boot.img, 33 sectors
-make -C x86-smoke test        # image + QEMU, requires status 33
+make -C x86-boot preflight   # target and llvm-objcopy present; never downloads
+make -C x86-boot image       # build/boot.img, 33 sectors
+make -C x86-boot test        # image + QEMU, requires status 33
 ```
 
-* `make test` writes `x86-smoke/build/serial.log` and the raw QEMU status to
-  `x86-smoke/build/serial.log.status`; `SERIAL_LOG=<path>` overrides the log
+* `make test` writes `x86-boot/build/serial.log` and the raw QEMU status to
+  `x86-boot/build/serial.log.status`; `SERIAL_LOG=<path>` overrides the log
   (the machine gate uses `verify/x86-serial.log`).
 * Pass is status `33` **and** `[x86_64] long mode` plus `[x86_64] serial ok`
   in the log: `Exit::exit(0)` writes `0x10` to `isa-debug-exit`, and QEMU

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Boot chain for the x86_64 smoke kernel: MBR, 16-bit stage, protected mode,
-// long mode. See docs/x86_64-smoke.md sections 2 and 3.
+// Boot chain for the x86_64 boot path: MBR, 16-bit stage, protected mode,
+// long mode. See docs/x86_64-boot.md sections 2 and 3.
 //
 // Sector 0 is the MBR linked at 0x7c00; it reads the payload (everything below
 // from _payload on) into 0x7e00 and jumps there.
