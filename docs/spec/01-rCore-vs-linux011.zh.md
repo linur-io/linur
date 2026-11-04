@@ -32,19 +32,19 @@
 
 | 子系统 | Linux 0.11（实测） | linur @4766af7（已验证） | 到 L1 的工作量 |
 |---|---|---|---|
-| **启动链** | `bootsect.s` 恰好 512 B → `setup.s` ≤ 4 个扇区（实模式、INT 15h 取内存大小、把镜像搬到 0x00000、临时 GDT/IDT、CR0.PE）→ 0x0000 处的 `head.s`（A20 检查、287/387 检测、pg_dir + 4 个页表 = 16 MiB 恒等映射，随后跳到 `main`）。构建时系统 ≤ 128 KiB。 | 从**随仓库携带的二进制** `bootloader/rustsbi-qemu.bin` 进入 S 模式（RustSBI 0.3.1，在别人的 WSL 机器上构建）；内核由 QEMU `-device loader` 加载到 0x80200000；`entry.asm` 设置一个栈并跳到 Rust。 | 自建 x86_64 启动链（multiboot2 或自己的 loader + 长模式设置）；riscv64 则在 CI 里构建 RustSBI，或者自己写一个 M 模式垫片。 |
-| **架构抽象** | 不适用（只有 i386） | 一个硬编码的板级配置文件 `boards/qemu.rs`（CLOCK_FREQ 12.5 MHz、MEMORY_END 0x8800_0000、MMIO 列表），通过 `#[path]` 接进来；整个仓库里 `cfg(feature)` 命中 0 次 | HAL 接缝 + 按架构划分的 crate；真正的 trait 设计留到第二个移植目标（port #2） |
+| **启动链** | `bootsect.s` 恰好 512 B → `setup.s` ≤ 4 个扇区（实模式、INT 15h 取内存大小、把镜像搬到 0x00000、临时 GDT/IDT、CR0.PE）→ 0x0000 处的 `head.s`（A20 检查、287/387 检测、pg_dir + 4 个页表 = 16 MiB 恒等映射，随后跳到 `main`）。构建时系统 ≤ 128 KiB。 | 从**随仓库携带的二进制** `bootloader/rustsbi-qemu.bin` 进入 S 模式（RustSBI 0.3.1，在别人的 WSL 机器上构建）；内核由 QEMU `-device loader` 加载到 0x80200000；`entry.asm` 设置一个栈并跳到 Rust。 | 自建 x86_64 启动链（multiboot2 或自己的 loader + 长模式设置）；riscv64 则在 CI 里构建 RustSBI，或者自己写一个 M 模式 SBI 实现。 |
+| **架构抽象** | 不适用（只有 i386） | 一个硬编码的板级配置文件 `boards/qemu.rs`（CLOCK_FREQ 12.5 MHz、MEMORY_END 0x8800_0000、MMIO 列表），通过 `#[path]` 接进来；整个仓库里 `cfg(feature)` 命中 0 次 | `hal` 接口 + 按架构划分的 crate；trait 设计留到第二个移植目标（port #2） |
 | **物理内存** | `mem_map[]` 字节数组覆盖 1–16 MiB；`get_free_page` **从后往前**扫描，并清零；`PAGING_PAGES` 为 3840 | **用 C 写的** refcount 字节图（`linur-io/alloc`，D8）覆盖 `[ekernel, 0x8800_0000)`，板级 128 MiB 的 RAM 窗口只占 32 KiB；**反向**扫描，每个页帧仍在 Rust 侧清零；内核堆与用户堆 = 自建 Rust free list | M2.6 已完成；COW 共享在 M4.1 补上 refcount 调用 |
 | **虚拟内存** | 分段 + 分页：GDT/LDT，64 个任务 × 64 MiB 窗口，总计 4 GiB；内核恒等映射；`copy_page_tables` 清掉写位（**写时复制（COW）**），`un_wp_page`/`do_wp_page`/`write_verify`，`do_no_page`（**按需分页**），`share_page`/`try_to_share`（可执行页共享）。**从来没有 swap，也从来没有 mmap。** | `SV39`，3 级，硬编码；即时映射（每个页帧在建立映射时就分配）；fork = 完整复制，**没有 COW**；没有按需分页，没有栈增长（固定 8 KiB），没有共享内存，HEAD 里没有 `mmap`/`brk`（它们曾在 `7709ba3` 中存在，被 ch5 删掉） | COW fork、按需分页、`brk`/`mmap`、栈增长 |
 | **进程模型** | `NR_TASKS` 为 64，`task[]` 数组，`find_empty_process`；TSS 硬件任务切换；5 种状态；`copy_process` + `copy_mem`；会话/进程组/`leader`/`kill_session`；控制终端；`utime`/`stime`/`cutime`/`cstime` | PCB（地址空间、fd、信号）+ TCB（上下文、内核栈）分离 —— 线程在这里存在，0.11 **没有**；fork 断言 `thread_count()==1`；FIFO 轮转，100 Hz tick；僵尸进程 + 重新挂到 INITPROC 上；没有会话/pgrp/tty；没有时间记账 | 不做 rlimit，但要来真的：会话、pgrp、tty 归属、记账 |
 | **信号** | 定义了 1–22，`_NSIG` 为 32；位掩码 + `blocked`；SIGKILL/SIGSTOP 不可屏蔽；`signal`/`sigaction`；在返回用户态的路径上投递时会在用户栈上构造一个栈帧，基于 restorer（**没有 `sigreturn` 系统调用**）；默认动作 = `do_exit(1<<(signr-1))` | 一共 5 个位：SIGINT/SIGILL/SIGABRT/SIGFPE/SIGSEGV，**没有处理函数**，没有掩码，没有 pending 集合，没有 SIGKILL/SIGTERM/SIGCHLD/SIGSTOP；`kill(pid, 9)` 失败，因为第 9 位没有定义 | 处理函数 + 掩码 + 正确的编号；`sigsuspend` 一类阻塞 |
 | **时间** | HZ 100，`LATCH` 11931 写入 PIT ch0；`jiffies`；启动时通过端口 0x70/0x71 加 `kernel_mktime` 读一次 RTC；`alarm()`、`times()`、`pause()`；**没有** `setitimer`/`gettimeofday` | 100 Hz 的 S 模式定时器；`get_time` = 从 `time` CSR 读到的自启动以来的单调毫秒数（**不是墙上时钟**）；`sleep(ms)` 基于定时器堆；不用 RTC，没有 alarm，没有 CPU 记账 | 墙上时钟 + alarm + 记账 |
-| **系统调用 ABI** | `int 0x80`，eax = 编号，**最多 3 个参数**（ebx/ecx/edx），返回值放在 eax；72 个表项；越界 → **-1**；其中 13 个是 `-ENOSYS` 桩 | 分派形状相同，但 a0 = x17，**最多 3 个参数**，返回值放在 a0；28 个表项；**没有 errno**（用 `-1`/`-2` 当哨兵值）；未知 id 和未知的 `open` 标志会**让内核 panic** | 完整的 Linux 形态的一层：6 个参数、errno、按架构分的系统调用表、用 ENOSYS 代替 panic |
+| **系统调用 ABI** | `int 0x80`，eax = 编号，**最多 3 个参数**（ebx/ecx/edx），返回值放在 eax；72 个表项；越界 → **-1**；其中 13 个是 `-ENOSYS` 桩 | 分派形状相同，但 a0 = x17，**最多 3 个参数**，返回值放在 a0；28 个表项；**没有 errno**（用 `-1`/`-2` 当哨兵值）；未知 id 和未知的 `open` 标志会**让内核 panic** | 完整的 Linux 形态的一层：6 个参数、errno、按架构分的系统调用表；把 panic 改为 ENOSYS |
 | **异常处理** | 用户写入之前先 `verify_area`；缺页 → `do_no_page`/`do_wp_page`；坏指针会被报告出来 | S 模式下发生的任何 trap 都会 **panic**；坏的用户指针会在拷贝辅助函数里 `unwrap()` 并**让内核 panic** | 出错安全的 `copy_from_user`/`copy_to_user`，返回 `EFAULT` —— 这是测试任何东西的前提 |
-| **VFS** | 完全没有操作向量：`sys_read`/`sys_write` 按 inode 的模式位分发到 `rw_char`/`block_read`/`file_read`/`read_pipe`；`m_inode`/`file`/`super_block`/`buffer_head`；`NR_OPEN` 20、`NR_INODE` 32、`NR_FILE` 64、`NR_SUPER` 8、`NR_HASH` 307 | `trait File {readable, writable, read, write}` + `OSInode`/`Stdin`/`Stdout`/`Pipe`；偏移按每个打开文件计；只有一个全局根 inode；没有 dentry/inode/superblock 对象，没有挂载表 | 真正的 VFS 对象 + 路径解析器 + 挂载表 |
+| **VFS** | 完全没有操作向量：`sys_read`/`sys_write` 按 inode 的模式位分发到 `rw_char`/`block_read`/`file_read`/`read_pipe`；`m_inode`/`file`/`super_block`/`buffer_head`；`NR_OPEN` 20、`NR_INODE` 32、`NR_FILE` 64、`NR_SUPER` 8、`NR_HASH` 307 | `trait File {readable, writable, read, write}` + `OSInode`/`Stdin`/`Stdout`/`Pipe`；偏移按每个打开文件计；只有一个全局根 inode；没有 dentry/inode/superblock 对象，没有挂载表 | VFS 对象（inode/dentry/superblock）+ 路径解析器 + 挂载表 |
 | **路径与文件名** | 直接从用户内存里逐分量遍历；**文件名 14 个字符**；不检查 MAX_PATH；`.`/`..` 是真实目录项；结尾的斜杠表示目录 | 在根目录里查一个名字；**没有 `/`，没有 `.`，没有 `..`，没有 cwd，没有挂载**；名字 28 字节（easy-fs） | 目录、`.`/`..`、cwd、`chdir`/`getcwd`、长文件名 |
 | **磁盘文件系统** | 只有 MINIX v1：1024 字节块、32 字节 inode、16 字节目录项、7 个直接 + 1 个一级 + 1 个二级间接区、超级块魔数 0x137F；根设备写死在引导扇区里 | easy-fs：512 字节块、28 字节名字 + u32 inode 号、28 个直接 + indirect1 + indirect2，没有权限/uid/gid/时间戳/nlink | 定格式（第 2/3 轮）：延续 easy-fs 的源流，还是采用兼容 MINIX v1 的布局 |
-| **缓冲区缓存** | 描述符放在 `&end`，数据从 `buffer_memory_end` 向下增长（跳过 0xA0000–0x100000 的空洞）；约数千个 1 KiB 缓冲区；**哈希队列（307）+ 空闲链表**；`bread`/`breada`（预读）/`bread_page`；`ll_rw_block` → `make_request` → 电梯调度（`NR_REQUEST` 32，优先处理读，每次请求 2 个扇区） | 16 个哈希桶里共 64 个写回缓存；未命中时淘汰该桶里最老且未被钉住的缓存（再按顺序找后续桶），脏缓存只在被淘汰或调用 `block_cache_sync_all()` 时落盘 | 供文件页使用的页缓存（M4.2） |
+| **缓冲区缓存** | 描述符放在 `&end`，数据从 `buffer_memory_end` 向下增长（跳过 0xA0000–0x100000 的空洞）；约数千个 1 KiB 缓冲区；**哈希队列（307）+ 空闲链表**；`bread`/`breada`（预读）/`bread_page`；`ll_rw_block` → `make_request` → 电梯调度（`NR_REQUEST` 32，优先处理读，每次请求 2 个扇区） | 16 个哈希桶里共 64 个写回缓存；未命中时淘汰该桶里最老且未被锁定的缓存（再按顺序找后续桶），脏缓存只在被淘汰或调用 `block_cache_sync_all()` 时落盘 | 供文件页使用的页缓存（M4.2） |
 | **权限** | `permission(inode, mask)`，支持 owner/group/other 以及 `suser()`；`chmod`/`chown`/`access`/`umask`；uid/gid/euid/egid/suid/sgid 字段 | **完全没有** —— 磁盘上没有 uid/gid/mode，不做权限检查 | mode + 属主 + umask + chmod/chown |
 | **管道** | pipe-inode，一页（4095 字节容量），读端/写端在 `i_wait` 上睡眠，没有读端时发 **SIGPIPE** | 32 字节环，阻塞式，所有写端关闭时 EOF，**不跟踪读端 → 没有 EPIPE/SIGPIPE**；向已被放弃的管道写入会永久阻塞 | POSIX 管道语义 |
 | **控制台 / tty** | VGA/CGA/MDA 文本控制台 80x25，带完整的 ANSI 解析器和蜂鸣器；`tty_table[3]` = 控制台 + COM1 + COM2；`copy_to_cooked` 支持 ICANON/ECHO/ISIG；^C→SIGINT，^\\→SIGQUIT，**^Z 什么都不做**（`TSTPMASK` 定义了但从未接线）；1024 字节队列 | 只有 SBI `putchar`/`getchar`；stdin 的 `read` **断言 len == 1**（`read(0, buf, n>1)` 会 panic）；没有 tty，没有线路规程，没有回显，没有规范模式，没有作业控制 | tty 层 + 线路规程；控制台设备 |
@@ -53,7 +53,7 @@
 | **块设备** | 软盘（FDC + DMA）和 ST-506/ATA（0x1f0–0x1f7，CHS，MAX_HD 2），可选的 ramdisk（默认关闭）；启动时读分区表 | 自建的 legacy virtio-MMIO 驱动位于 0x1000_1000：split virtqueue 请求队列，轮询，DMA 放在内核镜像的静态区 —— 不申请页帧，也就不会泄漏 | x86_64 ATA 驱动（M5.4） |
 | **字符设备** | `/dev/null`，真正的 `/dev/port`（在 64 KiB 上做 inb/outb），`/dev/mem`/`/dev/kmem`/`/dev/ram` 全部返回 `-EIO`；按主设备号分派的表 | 没有设备节点，没有 `/dev`，没有 `ioctl`，没有 `mknod` | `/dev` + 主/次设备号分派 |
 | **配置** | `Makefile` + `config.h`（`RAMDISK` 被注释掉；键盘布局 KBD_FINNISH 与 KBD_US/GR/FR） | `config.rs` 里硬编码的 `const`；没有 feature，没有 Kconfig，没有构建期配置 | `config/<board>.toml` → 生成的常量（D6） |
-| **测试 / CI** | 源码树里没有（实验课另外接上 `testlab2.c` 之类） | 没有 CI，没有 `test` 目标，只有一个宿主机测试（`easy-fs-fuse::efs_test`，通过）；`make run TEST=1` 是交互式的，但**确实**会返回 QEMU 退出码 0 / 255（实测）；55 个应用里有 16 个从未被跑到；`usertests` 只是碰巧通过（一个缺失的应用被算作预期失败） | `make verify` 门禁 + 真正的矩阵 |
+| **测试 / CI** | 源码树里没有（实验课另外接上 `testlab2.c` 之类） | 没有 CI，没有 `test` 目标，只有一个宿主机测试（`easy-fs-fuse::efs_test`，通过）；`make run TEST=1` 是交互式的，但**确实**会返回 QEMU 退出码 0 / 255（实测）；55 个应用里有 16 个从未被跑到；`usertests` 只是碰巧通过（一个缺失的应用被算作预期失败） | `make verify` + 矩阵 |
 | **用户态 / libc** | 不带用户态；`lib/` 是 mini-libc；程序是 a.out ZMAGIC，`N_TXTOFF == 1024`，静态链接，没有共享库；`init` 先 exec `/etc/rc`，再 exec `/bin/sh` | 自制的 `user_lib`（没有 errno，没有 environ，没有 stdio 缓冲）；55 个测试程序，包括一个支持 `<`、`>`、`|` 且没有内建命令的 shell；应用是打包进 `fs.img` 的 RISC-V ELF | 自建 libc + shell + coreutils；ELF（已经是 ELF） |
 | **ELF / exec** | 只有 a.out **ZMAGIC**，支持 `#!` 脚本，argv/envp 放在 MAX_ARG_PAGES 上 | 自建的 ELF64 解析器（`elf/`）位于 `MemorySet::from_elf` 之后：`PT_LOAD` 带 U/R/W/X，支持 `envp`、`#!` 脚本与按描述符的 `CLOEXEC`；没有 PIE/ASLR/`PT_INTERP` | 只剩 F2/F9：不支持 a.out 或 MINIX 镜像（L3）；PIE/`PT_INTERP` 不在范围内 |
 
@@ -73,20 +73,20 @@
 
 | # | 偏离 | 原因 |
 |---|---|---|
-| F1 | 用 Linux 形态的 ABI（6 个参数、errno、按架构分的表），而不是 0.11 的 3 参数/-1 ABI | 测试 oracle（判定测试结果的标准）：musl/busybox/LTP 形态的测试套件就变得可达了 |
-| F2 | 用 ELF，而不是 a.out ZMAGIC | 2026 年工具链的现实 |
-| F3 | 用现代分页（SV39 / x86_64 4 级页表），而不是 0.11 的分段+分页混合 | 0.11 的 64 MiB 窗口和 LDT 教不了更多东西，代价却很大 |
+| F1 | 用 Linux 形态的 ABI（6 个参数、errno、按架构分的表）；0.11 用 3 参数/-1 ABI | 测试 oracle（判定测试结果的标准）：musl/busybox/LTP 形态的测试套件就变得可达了 |
+| F2 | 用 ELF；0.11 用 a.out ZMAGIC | 2026 年工具链的现实 |
+| F3 | 用现代分页（SV39 / x86_64 4 级页表）；0.11 用分段+分页混合 | 0.11 的 64 MiB 窗口和 LDT 教不了更多东西，代价却很大 |
 | F4 | 没有 16 MiB 内存上限，没有 64 任务数限制 | 人为限制算不上特性 |
 | F5 | 从 rCore **保留**线程 + 同步原语 + 死锁检测 | 0.11 完全没有；这是 linur 唯一领先的地方 |
-| F6 | 用 virtio-MMIO 而不是 ATA/软盘；自 M2.4 起是自己的驱动，ATA 仍是上真实硬件的路径（M5.4） | QEMU 里的软盘 DMA 是老古董；计划把 ATA 驱动作为上真实硬件的路径 |
+| F6 | 用 virtio-MMIO；0.11 用 ATA/软盘；自 M2.4 起是自己的驱动，ATA 仍是上真实硬件的路径（M5.4） | QEMU 里的软盘 DMA 对应已不再使用的硬件；计划把 ATA 驱动作为上真实硬件的路径 |
 | F7 | 保留 HZ 100；计划加墙上时钟 RTC | 0.11 只读一次 RTC，所以时钟会漂移；我们保留 tick，但把时钟修好 |
-| F8 | 配置由 TOML 生成，而不是 `config.h` | D6 |
+| F8 | 配置由 TOML 生成；0.11 用 `config.h` | D6 |
 | F9 | 不带 0.11 原版用户态，也不带 MINIX 镜像 | L3 是更靠后的可选阶段 |
 | F10 | 从 rCore 继承来的 GPLv3 | 快照带来的法律约束 |
-| F11 | 用长文件名代替 0.11 的 14 字符名 | easy-fs 源流本就存 28 字节名；14 字符是人为限制 |
-| F12 | 延续 easy-fs 源流的自有磁盘格式，而不是 MINIX v1 | L3（0.11 原版镜像）是靠后的可选阶段；easy-fs 已经存在 |
+| F11 | 用长文件名；0.11 的文件名是 14 个字符 | easy-fs 源流本就存 28 字节名；14 字符是人为限制 |
+| F12 | 延续 easy-fs 源流的自有磁盘格式；0.11 用 MINIX v1 | L3（0.11 原版镜像）是靠后的可选阶段；easy-fs 已经存在 |
 | F13 | 墙上时钟不漂移：x86_64 用自建 CMOS RTC 驱动；riscv64 为架构范围偏离——QEMU riscv `virt` 没有 RTC 设备（已在 QEMU 8.2.2 上实测），墙上时钟 = `stime` 设定的启动纪元 + jiffies | 0.11 只读一次 RTC，之后漂移；第二移植目标不应引入依赖环境的设备模型 |
-| F14 | 调度器算法自由：公平的抢占式调度器；stride 重新落地已在 M2.1 完成，即具体算法 | 要点是用户可见的公平性，而不是复刻 0.11 的计数器 + 补充方案 |
+| F14 | 调度器算法自由：公平的抢占式调度器；stride 已在 M2.1 恢复，即具体算法 | 要点是用户可见的公平性；0.11 的计数器 + 补充方案不复刻 |
 
 ## 6. 基线中实测到的缺陷（阶段 0 的输入）
 
@@ -107,7 +107,7 @@
 
 ## 8. 待决问题
 
-带入第 2/3 轮：时间现实性与阶段数量；仓库名与历史策略；C 边界；阶段顺序；重新落地的实验特性是否立刻采用 Linux ABI；按架构分的系统调用表；“自己用得起来”这条标准对应的控制台与用户态目标；磁盘文件系统格式；riscv64 是继续用 3 参数风格的分派，还是先转向 Linux 的 6 参数约定。
+带入第 2/3 轮：时间现实性与阶段数量；仓库名与历史策略；C 边界；阶段顺序；恢复的实验特性是否立刻采用 Linux ABI；按架构分的系统调用表；“自己用得起来”这条标准对应的控制台与用户态目标；磁盘文件系统格式；riscv64 是继续用 3 参数风格的分派，还是先转向 Linux 的 6 参数约定。
 
 ## 附录 A —— 找回的 lab 提交
 
@@ -121,4 +121,4 @@
 | ch5-lab2 | `2a242b5` | stride 调度 + `setprio` |
 | ch6-lab | `c82eb2d` | `link` / `unlink` / `stat` |
 
-M2.1 已把五个提交全部重新落地：语义移植到 M1 ABI，而不是 cherry-pick（`docs/reland.md`）。
+M2.1 已把五个提交全部恢复：语义移植到 M1 ABI，不做 cherry-pick（`docs/reland.md`）。

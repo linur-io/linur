@@ -1,7 +1,7 @@
-# linur — Linux 0.11 对齐清单（v1.0 契约）
+# linur — Linux 0.11 保真度清单（v1.0 契约）
 > 本文档是英文文件 `docs/spec/03-parity-checklist.md` 的简体中文译本；两者若有冲突，以英文版为准。
 
-状态：draft v0.2。本文件在 M1 启动**之前**写成，并在每个里程碑门禁处更新。
+状态：draft v0.2。本文件在 M1 启动**之前**写成，并在每个里程碑验收时更新。
 
 ## 使用方式
 
@@ -11,11 +11,11 @@
 |---|---|
 | `TODO` | 尚未开始；已指明所属里程碑 |
 | `WIP M# → DONE M#` | 目前部分存在，正在补齐到规格要求；并指明把该行翻成 DONE 的里程碑 |
-| `DONE` | 已实现、已由门禁测试、并留有证据 |
+| `DONE` | 已实现、已由 `make verify` 测试、并留有证据 |
 | `DELTA F#` | 有意与 0.11 不同；原因见 `spec/01` §5 中的保真度差异编号 |
 | `DEFER` | 不在 v1.0 范围内，并给出了原因 |
 
-**当两种架构上都不存在处于 TODO 或 WIP 的行，且每一行 DELTA 和 DEFER 都带有原因时，即达到 v1.0。** 负责人会在每个里程碑门禁处审查本文件。
+**当两种架构上都不存在处于 TODO 或 WIP 的行，且每一行 DELTA 和 DEFER 都带有原因时，即达到 v1.0。** 负责人会在每个里程碑验收时审查本文件。
 
 ## 1. 启动与机器
 
@@ -25,7 +25,7 @@
 | 机器设置 | `setup.s` 实模式：视频参数、内存大小、搬运内核镜像、GDT/IDT、CR0.PE | 长模式入口、内存探测、GDT/IDT/TSS | TODO M5.4（M1.5 的自有加载器已能进入长模式并输出串口；内存探测、IDT/TSS 等其余部分仍在 M5.4 —— `docs/x86_64-boot.md`、`verify/x86-serial.log`） |
 | 内存上限 | 16 MiB 物理内存上限 | 没有人为上限 | DELTA F4 |
 | 任务上限 | `NR_TASKS` 64 | 没有人为上限 | DELTA F4 |
-| 第二种架构 | 无（只有 i386） | x86_64 旗舰 + riscv64 移植，两者 CI 均绿 | TODO M5.4（自 M1.5 起 CI 运行 x86_64 冒烟路径——自有加载器 → 长模式 → 串口 → 干净退出——以及仅编译检查 `cargo check --target x86_64-unknown-none`；两种架构跑完整套件在 M5.4 —— `verify/report.json`） |
+| 第二种架构 | 无（只有 i386） | x86_64 主目标架构 + riscv64 移植，两者 CI 全部通过 | TODO M5.4（自 M1.5 起 CI 运行 x86_64 最小启动验证——自有加载器 → 长模式 → 串口 → 干净退出——以及仅编译检查 `cargo check --target x86_64-unknown-none`；两种架构跑完整套件在 M5.4 —— `verify/report.json`） |
 | 启动路径的归属 | 自包含的汇编，自举 | 启动路径中没有随仓库携带的第三方二进制 | TODO M5.5（x86_64 启动链自 M1.5 起已归我们；riscv64 仍由随仓库携带的 RustSBI 启动） |
 
 ## 2. 内存
@@ -53,7 +53,7 @@
 | 会话与进程组 | `pgrp`、`session`、`leader`、`setsid`、控制 tty | 相同 | TODO M3.5 |
 | 记账 | utime / stime / cutime / cstime | 相同 | TODO M3.5 |
 | 调度器 | 计数器 + 优先级补充，只在用户态抢占 | 公平的抢占式调度器；具体算法可以不同（F14） | DONE（stride，DELTA F14） |
-| 线程 | **无** | 通过保留的 rCore 系统调用 1000–1032 提供，直到 `clone`/`futex` 落地 | DELTA F5 |
+| 线程 | **无** | 通过保留的 rCore 系统调用 1000–1032 提供，直到 `clone`/`futex` 实现 | DELTA F5 |
 
 ## 4. 信号
 
@@ -70,16 +70,16 @@
 
 | 条目 | Linux 0.11 | linur 目标 | 状态 |
 |---|---|---|---|
-| VFS 层 | 针对 inode 模式位的固定 switch 语句 | 真正的 inode/dentry/superblock 对象 | DONE（M2.2：superblock、dentry 与 inode 对象） |
+| VFS 层 | 针对 inode 模式位的固定 switch 语句 | inode/dentry/superblock 对象 | DONE（M2.2：superblock、dentry 与 inode 对象） |
 | 路径 | 逐分量遍历，没有 MAX_PATH 检查 | 支持 dot、dotdot、cwd 的遍历器 | DONE（M2.2：`.`/`..` 走真实目录项；分量 27 字节、路径 4096 字节） |
 | 名称长度 | 14 个字符 | 长文件名 | DELTA F11 |
 | 磁盘格式 | MINIX v1，1 KiB 块，32 字节 inode，7+1+1 个区 | 沿 easy-fs 一脉的自有格式 | DELTA F12（v3：`mode`/`uid`/`gid`、26 个直接表项、设备号存在 `direct[0]` —— `docs/perm.md` §3） |
-| 缓冲区缓存 | 哈希队列 + 空闲链表，预读，电梯 | 哈希队列，延迟写，`sync` | DONE（M2.4：16 个哈希桶里共 64 个缓存，按空闲链表淘汰并跳过被钉住的缓存，延迟写在淘汰或 `block_cache_sync_all()` 时落盘；`sync` 系统调用仍在 M6.1 —— `docs/block.md` §7） |
+| 缓冲区缓存 | 哈希队列 + 空闲链表，预读，电梯 | 哈希队列，延迟写，`sync` | DONE（M2.4：16 个哈希桶里共 64 个缓存，按空闲链表淘汰并跳过被锁定的缓存，延迟写在淘汰或 `block_cache_sync_all()` 时落盘；`sync` 系统调用仍在 M6.1 —— `docs/block.md` §7） |
 | 挂载 | 8 项的表，仅 MINIX，没有文件系统类型参数 | 挂载表，至少一种文件系统 | DONE（M2.3：`os/src/fs/mount.rs` 的挂载表只持有一种文件系统；`mount()`/`umount()` 仍在 M6.1 —— `docs/perm.md` §5） |
 | 权限 | owner/group/other、`suser()`、`chmod`、`chown`、`umask` | 相同 | DONE（M2.3：磁盘上的 mode/uid/gid、`umask`、在 0.11 各调用点的 `permission()` 判定 —— `docs/perm.md` §2/§6） |
 | fd 表 | `NR_OPEN` 20，全局文件表 64 | 没有人为上限 | DELTA F4（自 M2.2 起按描述符的 `CLOEXEC`） |
 | 管道 | 管道 inode，一页，无读者时 `SIGPIPE` | 相同，带 `SIGPIPE` | TODO M6.2 |
-| 设备节点 | `/dev/null`、`/dev/port` 为真实设备；mem 设备返回 EIO | 相同，行为诚实 | TODO M6.2（M2.3 给出 `/dev` 骨架和真正的设备节点 inode；`open` 在 M3.1 的设备表出现前返回 `ENXIO`，设备本身在 M6.2 —— `docs/perm.md` §5/§9） |
+| 设备节点 | `/dev/null`、`/dev/port` 为真实设备；mem 设备返回 EIO | 相同，行为诚实 | TODO M6.2（M2.3 给出 `/dev` 目录和设备节点 inode；`open` 在 M3.1 的设备表出现前返回 `ENXIO`，设备本身在 M6.2 —— `docs/perm.md` §5/§9） |
 | 文件系统调用 | stat, fstat, lseek, dup, dup2, link, unlink, mkdir, rmdir, mknod, chmod, chown, utime, access, umask, sync, truncate | 全部提供 | WIP M2.2 → DONE M6.1（M2.2 新增 `stat`、`fstat`、`lseek`、`link`、`unlink`、`mkdir`、`rmdir`；M2.3 新增 `mknod`、`chmod`、`chown`、`access`、`umask` 与 mode/uid/gid 检查；余下 `utime` M3.5，`sync` M6.1） |
 | `ioctl` / `fcntl` | tty ioctl 与终端线路设置；部分实现的 `fcntl` | 相同的子集 | TODO M6.1 |
 | 符号链接、`/proc` | 无 | v1.0 不提供 | DEFER |
@@ -94,7 +94,7 @@
 | 定时器 | 8253/8254，HZ 100，LATCH 11931 | 相同的 tick 速率；自有的 PIT/HPET 驱动 | TODO M5.4 |
 | 中断控制器 | 8259 主片 + 从片，显式 EOI | 自有的 PIC 或 APIC 处理 | TODO M5.4 |
 | 块设备 | 软盘 + ST-506/ATA，CHS，请求电梯 | 自有的带请求队列的驱动 | DONE（M2.4：自建的 legacy virtio-MMIO 驱动，8 个描述符的 split virtqueue 请求队列，DMA 放在静态区 —— `docs/block.md` §2–§4） |
-| 软盘 | 完整的 FDC + DMA 驱动 | 不提供 | DEFER：博物馆里的硬件，对用户没有价值 |
+| 软盘 | 完整的 FDC + DMA 驱动 | 不提供 | DEFER：已不再使用的硬件，对用户没有价值 |
 | ramdisk | 可选，默认关闭 | v1.0 不提供 | DEFER |
 | 设备层 | major/minor 分发表 | 相同的形态 | TODO M3.1 |
 
@@ -175,7 +175,7 @@
 | 70 | `setreuid` | TODO M6.1 |
 | 71 | `setregid` | TODO M6.1 |
 
-linur 有而 0.11 没有的调用：`getcwd` 17、`rename` 38（0.11 的编号 38 只是一个 `-ENOSYS` 桩）与 `getdents64` 61；12 个线程与同步调用（1000–1032）、实验用调用 469，以及文档化扩展 1040–1043（`spawn`、`trace`、`set_priority`、`dup2` —— `dup2` 只因 riscv64 的 Linux 保留 `dup3`）。1040–1043 这一族沿用 1000+ 约定；它们都记录在 `spec/01` §4 中，属于有意为之的扩展，不构成对齐缺口。
+linur 有而 0.11 没有的调用：`getcwd` 17、`rename` 38（0.11 的编号 38 只是一个 `-ENOSYS` 桩）与 `getdents64` 61；12 个线程与同步调用（1000–1032）、实验用调用 469，以及文档化扩展 1040–1043（`spawn`、`trace`、`set_priority`、`dup2` —— `dup2` 只因 riscv64 的 Linux 保留 `dup3`）。1040–1043 这一族沿用 1000+ 约定；它们都记录在 `spec/01` §4 中，属于有意为之的扩展，不构成保真度缺口。
 
 ## 9. 用户态与工具链
 
@@ -194,13 +194,13 @@ linur 有而 0.11 没有的调用：`getcwd` 17、`rename` 38（0.11 的编号 3
 |---|---|---|---|
 | 配置 | Makefile 加 `config.h` | `config/<board>.toml` → 生成的常量 | DELTA F8, TODO M5.1 |
 | 测试套件 | 源码树里没有 | `make verify` + 宿主机测试 + 用户态套件 | DONE（M2.1 新增 13 项实验回归测试；M2.2 新增 8 个 VFS 程序；M2.3 新增 `perm_test`、`dev_test` 与 `mount_test`；M2.4 新增 `disk_stress_test`，共 76 项，另有四组宿主机测试用例（延迟写、缓存命中、超过 64 块的容量、块回收）；M2.5 新增 `elf_test`，共 77 项，另有 `elf` crate 的 18 个宿主机测试用例 —— `verify/report.txt`） |
-| CI | 无 | 每个里程碑门禁，两种架构 | WIP M1.4 → DONE M5.4（自 M1.5 起按架构的能力矩阵：riscv64 完整套件、x86_64 冒烟路径（`docs/x86_64-boot.md`）、x86_64 仅编译检查 —— `verify/report.json`；x86_64 的完整套件在 M5.4） |
-| 对齐证据 | — | 本文件，在每个门禁处更新 | WIP → DONE M6.4 |
+| CI | 无 | 每个里程碑验收，两种架构 | WIP M1.4 → DONE M5.4（自 M1.5 起按架构的能力矩阵：riscv64 完整套件、x86_64 最小启动验证（`docs/x86_64-boot.md`）、x86_64 仅编译检查 —— `verify/report.json`；x86_64 的完整套件在 M5.4） |
+| 保真度证据 | — | 本文件，在每个验收处更新 | WIP → DONE M6.4 |
 
 ## 11. 差异登记表
 
-`spec/01` §5 载有叙述和原因（F1–F14）。只在本清单中出现的额外差异现已在其中预留编号：F11 用长文件名代替 14 个字符、F12 沿 easy-fs 源流的自有磁盘格式、F13 不漂移的墙上时钟（x86_64 自建 CMOS RTC；riscv64 为架构范围偏离）、F14 未指明但公平的调度器。没有人为的任务/文件描述符上限仍由 F4 覆盖。
+`spec/01` §5 载有原因（F1–F14）。只在本清单中出现的额外差异现已在其中预留编号：F11 用长文件名（0.11 的文件名是 14 个字符）、F12 沿 easy-fs 源流的自有磁盘格式、F13 不漂移的墙上时钟（x86_64 自建 CMOS RTC；riscv64 为架构范围偏离）、F14 未指明但公平的调度器。没有人为的任务/文件描述符上限仍由 F4 覆盖。
 
 ## 12. 签署确认
 
-里程碑门禁会用状态和证据（测试名、产物或提交）更新受影响的那些行。只有当两种架构上每一行都是带原因的 DONE、DELTA 或 DEFER 时，v1.0 才会被打上标签。
+里程碑验收会用状态和证据（测试名、产物或提交）更新受影响的那些行。只有当两种架构上每一行都是带原因的 DONE、DELTA 或 DEFER 时，v1.0 才会被打上标签。
