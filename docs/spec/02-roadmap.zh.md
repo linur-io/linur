@@ -48,7 +48,7 @@
 | M2.3 权限与挂载 | mode / uid / gid / umask、权限检查、`chmod` / `chown`；只支持一个文件系统的挂载表；`/dev` 目录和设备节点 | S |
 | M2.4 自建块驱动和缓冲区缓存 | 自建 virtio-blk（移除 `virtio-drivers`）；请求队列；带哈希队列、延迟写和 `sync` 的缓冲区缓存；DMA 页帧不再泄漏；移除 `spin`（随请求队列自建 spinlock） | M |
 | M2.5 自建 ELF 加载器 | 移除 `xmas-elf`；shebang 脚本；`envp`；格式错误的镜像 → `ENOEXEC` | S |
-| M2.6 C 写的物理分配器 | 新仓库 `linur-io/alloc`，**只**含物理页帧分配器：freestanding C（无标准库的 C）、极小的 C ABI、由 Rust 提供的内存原语、手写的 `build.rs` 加 `clang`、基于 assert 的宿主机测试、以子模块方式挂载；移除栈式分配器；同一步骤里内核堆改为自建 Rust free-list 分配器（约百行，不进 C 仓库），移除 `buddy_system_allocator` | M |
+| M2.6 C 写的堆分配器 | 新仓库 `linur-io/alloc`，**只**含堆分配器：freestanding C（无标准库的 C）、四函数的 C ABI（`lr_init` / `lr_alloc` / `lr_free` / `lr_realloc`）、空闲链表与自旋标志都由模块持有、内核与用户态共用一份手写的 `scripts/cc.rs` 加 `clang`、基于 assert 的宿主机测试、以子模块方式挂载；替换内核堆与用户堆里的 `buddy_system_allocator`；物理页帧分配器留在内核里用 Rust 写（refcount 字节图、反向扫描） | M |
 | M2.7 文件系统模块抽取 | `easy-fs` 移到 `linur-io/fs`，以子模块挂载在 `fs/` 并固定到某个 tag 上；宿主机测试移到 std 适配层 crate；子模块指针更新（pin bump）的流程走通一次 | S |
 
 **验收标准。** 实验课套件 + 文件系统压力测试 + 宿主机测试全部通过；分配给 M2 的 Tier-2 crate 消失（`virtio-drivers`、`xmas-elf`、`buddy_system_allocator`、`spin`）；子模块 pin 流程端到端验证过。

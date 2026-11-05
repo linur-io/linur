@@ -24,8 +24,8 @@ to M6 (0.11 parity, v1.0).
 Prerequisites: the pinned Rust toolchain from
 [rust-toolchain.toml](rust-toolchain.toml) with the `x86_64-unknown-none`
 target (`rustup target add x86_64-unknown-none`, for the compile-only check and
-the x86_64 boot path), `clang` (the C frame allocator in `alloc/` is compiled by
-`os/build.rs`; an unversioned or versioned `clang` is found automatically),
+the x86_64 boot path), `clang` (the C heap allocator in `alloc/` is compiled by `os/build.rs` and
+`user/build.rs`; an unversioned or versioned `clang` is found automatically),
 `qemu-system-riscv64` >= 7, and `qemu-system-x86_64` for the x86_64 boot path. A fresh
 clone needs `git submodule update --init` for `alloc/` and `fs/`.
 
