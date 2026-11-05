@@ -40,7 +40,7 @@ fi
 if make -C os kernel >"$dir/build-kernel.log" 2>&1; then
     build_kernel=pass
 fi
-if { (cd fs && cargo test --workspace) && (cd elf && cargo test) && (cd heap && cargo test); } >"$dir/host-tests.log" 2>&1; then
+if { (cd fs && cargo test --workspace) && (cd elf && cargo test) && (cd alloc && make test); } >"$dir/host-tests.log" 2>&1; then
     host_tests=pass
 fi
 
