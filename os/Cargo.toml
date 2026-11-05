@@ -15,7 +15,6 @@ bitflags = "1.2.1"
 easy-fs = { path = "../fs" }
 elf = { path = "../elf" }
 hal = { path = "../hal" }
-heap = { path = "../heap" }
 sbi-rt = { version = "0.0.2", features = ["legacy"] }
 
 [profile.release]

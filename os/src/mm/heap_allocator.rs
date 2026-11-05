@@ -1,17 +1,42 @@
 // SPDX-License-Identifier: GPL-3.0-only
 use crate::config::KERNEL_HEAP_SIZE;
+use core::alloc::{GlobalAlloc, Layout};
 use core::ptr::addr_of_mut;
-use heap::LockedHeap;
+
+// The C heap's ABI (alloc/include/lr_alloc.h, docs/alloc.md §2).
+unsafe extern "C" {
+    fn lr_init(start: *mut u8, size: usize);
+    fn lr_alloc(size: usize, align: usize) -> *mut u8;
+    fn lr_free(ptr: *mut u8);
+    fn lr_realloc(ptr: *mut u8, size: usize, align: usize) -> *mut u8;
+}
+
+/// The kernel's face of the C heap; the module owns the list and the lock.
+struct LrHeap;
+
+unsafe impl GlobalAlloc for LrHeap {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        unsafe { lr_alloc(layout.size(), layout.align()) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, _layout: Layout) {
+        unsafe { lr_free(ptr) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        unsafe { lr_realloc(ptr, new_size, layout.align()) }
+    }
+}
 
 #[global_allocator]
-static HEAP: LockedHeap = LockedHeap::empty();
+static HEAP: LrHeap = LrHeap;
 
 /// heap space ([u8; KERNEL_HEAP_SIZE])
 static mut HEAP_SPACE: [u8; KERNEL_HEAP_SIZE] = [0; KERNEL_HEAP_SIZE];
 
 pub fn init_heap() {
     unsafe {
-        HEAP.init(addr_of_mut!(HEAP_SPACE) as usize, KERNEL_HEAP_SIZE);
+        lr_init(addr_of_mut!(HEAP_SPACE) as *mut u8, KERNEL_HEAP_SIZE);
     }
 }
 

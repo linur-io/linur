@@ -70,8 +70,6 @@ allow = [
     "x86-boot",
     # M2.5: our own ELF parser.
     "elf",
-    # M2.6: our own kernel and user heap.
-    "heap",
     # Tier 1 — permanently allowed.
     "bitflags",
     "critical-section",
