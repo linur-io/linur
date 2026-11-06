@@ -79,7 +79,7 @@
 | 权限 | owner/group/other、`suser()`、`chmod`、`chown`、`umask` | 相同 | DONE（M2.3：磁盘上的 mode/uid/gid、`umask`、在 0.11 各调用点的 `permission()` 判定 —— `docs/kernel/perm.md` §2/§6） |
 | fd 表 | `NR_OPEN` 20，全局文件表 64 | 没有人为上限 | DELTA F4（自 M2.2 起按描述符的 `CLOEXEC`） |
 | 管道 | 管道 inode，一页，无读者时 `SIGPIPE` | 相同，带 `SIGPIPE` | TODO M6.2 |
-| 设备节点 | `/dev/null`、`/dev/port` 为真实设备；mem 设备返回 EIO | 相同，行为诚实 | TODO M6.2（M2.3 给出 `/dev` 目录和设备节点 inode；`open` 在 M3.1 的设备表出现前返回 `ENXIO`，设备本身在 M6.2 —— `docs/kernel/perm.md` §5/§9） |
+| 设备节点 | `/dev/null`、`/dev/port` 为真实设备；mem 设备返回 EIO | 相同，行为诚实 | TODO M6.2（M2.3 给出 `/dev` 目录和设备节点 inode；自 M3.1 起设备表把 `/dev/console` 打开为控制台 tty，`/dev/null` 与 `/dev/zero` 仍返回 `ENXIO`，设备本身在 M6.2 —— `docs/kernel/tty.md` §2/§7） |
 | 文件系统调用 | stat, fstat, lseek, dup, dup2, link, unlink, mkdir, rmdir, mknod, chmod, chown, utime, access, umask, sync, truncate | 全部提供 | WIP M2.2 → DONE M6.1（M2.2 新增 `stat`、`fstat`、`lseek`、`link`、`unlink`、`mkdir`、`rmdir`；M2.3 新增 `mknod`、`chmod`、`chown`、`access`、`umask` 与 mode/uid/gid 检查；余下 `utime` M3.5，`sync` M6.1） |
 | `ioctl` / `fcntl` | tty ioctl 与终端线路设置；部分实现的 `fcntl` | 相同的子集 | TODO M6.1 |
 | 符号链接、`/proc` | 无 | v1.0 不提供 | DEFER |
@@ -90,13 +90,13 @@
 |---|---|---|---|
 | 控制台 | VGA/CGA/MDA 文本，ANSI 解析器，80x25，滚动，蜂鸣器 | 带 ANSI 的 VGA 文本控制台 | TODO M3.4 |
 | 键盘 | PS/2 扫描码集 1，修饰键，功能键，ctrl-alt-del | 相同的核心行为 | TODO M3.4 |
-| 串口 | 8250，固定 2400 bps，两个端口 | 自有的 UART 驱动，可用的速率 | TODO M3.1 |
+| 串口 | 8250，固定 2400 bps，两个端口 | 自有的 UART 驱动，可用的速率 | DONE（M3.1：自有的 NS16550A 驱动，位于 `0x1000_0000`，115200 8N1，轮询收发 —— `docs/kernel/tty.md` §3） |
 | 定时器 | 8253/8254，HZ 100，LATCH 11931 | 相同的 tick 速率；自有的 PIT/HPET 驱动 | TODO M5.4 |
 | 中断控制器 | 8259 主片 + 从片，显式 EOI | 自有的 PIC 或 APIC 处理 | TODO M5.4 |
 | 块设备 | 软盘 + ST-506/ATA，CHS，请求电梯 | 自有的带请求队列的驱动 | DONE（M2.4：自建的 legacy virtio-MMIO 驱动，8 个描述符的 split virtqueue 请求队列，DMA 放在静态区 —— `docs/kernel/block.md` §2–§4） |
 | 软盘 | 完整的 FDC + DMA 驱动 | 不提供 | DEFER：已不再使用的硬件，对用户没有价值 |
 | ramdisk | 可选，默认关闭 | v1.0 不提供 | DEFER |
-| 设备层 | major/minor 分发表 | 相同的形态 | TODO M3.1 |
+| 设备层 | major/minor 分发表 | 相同的形态 | DONE（M3.1：`os/src/drivers/dev.rs` 里按设备号 `match` 分派；`/dev/console` 是控制台 tty —— `docs/kernel/tty.md` §2） |
 
 ## 7. 时间
 
@@ -193,7 +193,7 @@ linur 有而 0.11 没有的调用：`getcwd` 17、`rename` 38（0.11 的编号 3
 | 条目 | Linux 0.11 | linur 目标 | 状态 |
 |---|---|---|---|
 | 配置 | Makefile 加 `config.h` | `config/<board>.toml` → 生成的常量 | DELTA F8, TODO M5.1 |
-| 测试套件 | 源码树里没有 | `make verify` + 宿主机测试 + 用户态套件 | DONE（M2.1 新增 13 项实验回归测试；M2.2 新增 8 个 VFS 程序；M2.3 新增 `perm_test`、`dev_test` 与 `mount_test`；M2.4 新增 `disk_stress_test`，共 76 项，另有四组宿主机测试用例（延迟写、缓存命中、超过 64 块的容量、块回收）；M2.5 新增 `elf_test`，共 77 项，另有 `elf` crate 的 18 个宿主机测试用例 —— `verify/report.txt`） |
+| 测试套件 | 源码树里没有 | `make verify` + 宿主机测试 + 用户态套件 | DONE（M2.1 新增 13 项实验回归测试；M2.2 新增 8 个 VFS 程序；M2.3 新增 `perm_test`、`dev_test` 与 `mount_test`；M2.4 新增 `disk_stress_test`，共 76 项，另有四组宿主机测试用例（延迟写、缓存命中、超过 64 块的容量、块回收）；M2.5 新增 `elf_test`，共 77 项，另有 `elf` crate 的 18 个宿主机测试用例；M3.1 在这 77 项之外新增 `tty_test` 启动阶段 —— `verify/report.txt`） |
 | CI | 无 | 每个里程碑验收，两种架构 | WIP M1.4 → DONE M5.4（自 M1.5 起按架构的能力矩阵：riscv64 完整套件、x86_64 最小启动验证（`docs/kernel/x86-boot.md`）、x86_64 仅编译检查 —— `verify/report.json`；x86_64 的完整套件在 M5.4） |
 | 保真度证据 | — | 本文件，在每个验收处更新 | WIP → DONE M6.4 |
 

@@ -78,7 +78,7 @@ Every row must end as exactly one of:
 | permissions | owner/group/other, `suser()`, `chmod`, `chown`, `umask` | same | DONE (M2.3: mode/uid/gid on disk, `umask`, the `permission()` predicate at the 0.11 call sites — `docs/kernel/perm.md` §2/§6) |
 | fd table | `NR_OPEN` 20, global file table of 64 | no artificial limit | DELTA F4 (per-descriptor `CLOEXEC` since M2.2) |
 | pipes | pipe inode, one page, `SIGPIPE` with no readers | same, with `SIGPIPE` | TODO M6.2 |
-| device nodes | `/dev/null`, `/dev/port` real; mem devices return EIO | same, honest behaviour | TODO M6.2 (M2.3 gives the `/dev` directory and device-node inodes; `open` is `ENXIO` until the device table exists at M3.1, the devices themselves are M6.2 — `docs/kernel/perm.md` §5/§9) |
+| device nodes | `/dev/null`, `/dev/port` real; mem devices return EIO | same, honest behaviour | TODO M6.2 (M2.3 gives the `/dev` directory and device-node inodes; since M3.1 the device table opens `/dev/console` as the console tty and answers `ENXIO` for `/dev/null` and `/dev/zero`, the devices themselves are M6.2 — `docs/kernel/tty.md` §2/§7) |
 | file syscalls | stat, fstat, lseek, dup, dup2, link, unlink, mkdir, rmdir, mknod, chmod, chown, utime, access, umask, sync, truncate | all present | WIP M2.2 → DONE M6.1 (M2.2 adds `stat`, `fstat`, `lseek`, `link`, `unlink`, `mkdir`, `rmdir`; M2.3 adds `mknod`, `chmod`, `chown`, `access`, `umask` and the mode/uid/gid checks; remains `utime` M3.5, `sync` M6.1) |
 | `ioctl` / `fcntl` | tty ioctls and terminal line settings; a partial `fcntl` | same subset | TODO M6.1 |
 | symlinks, `/proc` | absent | absent for v1.0 | DEFER |
@@ -89,13 +89,13 @@ Every row must end as exactly one of:
 |---|---|---|---|
 | console | VGA/CGA/MDA text, ANSI parser, 80x25, scrolling, beeper | VGA text console with ANSI | TODO M3.4 |
 | keyboard | PS/2 scancode set 1, modifiers, F-keys, ctrl-alt-del | same core behaviour | TODO M3.4 |
-| serial | 8250, fixed 2400 bps, two ports | own UART driver, usable speed | TODO M3.1 |
+| serial | 8250, fixed 2400 bps, two ports | own UART driver, usable speed | DONE (M3.1: our NS16550A driver at `0x1000_0000`, 115200 8N1, polled receive and transmit — `docs/kernel/tty.md` §3) |
 | timer | 8253/8254, HZ 100, LATCH 11931 | same tick rate; own PIT/HPET driver | TODO M5.4 |
 | interrupt controller | 8259 master + slave, explicit EOI | own PIC or APIC handling | TODO M5.4 |
 | block device | floppy + ST-506/ATA, CHS, request elevator | own driver with a request queue | DONE (M2.4: own legacy virtio-MMIO driver, a split-virtqueue request queue of 8 descriptors, DMA in a static area — `docs/kernel/block.md` §2–§4) |
 | floppy | full FDC + DMA driver | absent | DEFER: hardware that is no longer used, no user value |
 | ramdisk | optional, off by default | absent for v1.0 | DEFER |
-| device layer | major/minor dispatch tables | same shape | TODO M3.1 |
+| device layer | major/minor dispatch tables | same shape | DONE (M3.1: a `match` on the device number in `os/src/drivers/dev.rs`; `/dev/console` is the console tty — `docs/kernel/tty.md` §2) |
 
 ## 7. Time
 
@@ -192,7 +192,7 @@ Calls linur has that 0.11 does not: `getcwd` 17, `rename` 38 (0.11's number 38 i
 | item | Linux 0.11 | linur target | status |
 |---|---|---|---|
 | configuration | Makefile plus `config.h` | `config/<board>.toml` → generated consts | DELTA F8, TODO M5.1 |
-| test suite | none in tree | `make verify` + host tests + userland suite | DONE (M2.1 adds the 13 lab regression tests; M2.2 adds the 8 VFS programs; M2.3 adds `perm_test`, `dev_test` and `mount_test`; M2.4 adds `disk_stress_test` for 76 in total, plus four host-test case groups (delayed write, cache hits, >64-block capacity, reclamation); M2.5 adds `elf_test` for 77 in total, plus the `elf` crate's 18 host-test cases — `verify/report.txt`) |
+| test suite | none in tree | `make verify` + host tests + userland suite | DONE (M2.1 adds the 13 lab regression tests; M2.2 adds the 8 VFS programs; M2.3 adds `perm_test`, `dev_test` and `mount_test`; M2.4 adds `disk_stress_test` for 76 in total, plus four host-test case groups (delayed write, cache hits, >64-block capacity, reclamation); M2.5 adds `elf_test` for 77 in total, plus the `elf` crate's 18 host-test cases; M3.1 adds the `tty_test` boot phase outside those 77 — `verify/report.txt`) |
 | CI | none | every milestone acceptance, both architectures | WIP M1.4 → DONE M5.4 (per-architecture capability matrix from M1.5: riscv64 full suite, x86_64 minimal boot path (`docs/kernel/x86-boot.md`), x86_64 compile-only check — `verify/report.json`; the x86_64 full suite is M5.4) |
 | parity evidence | — | this file, updated at each acceptance | WIP → DONE M6.4 |
 

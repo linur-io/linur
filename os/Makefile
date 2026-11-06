@@ -37,6 +37,10 @@ TEST ?=
 SERIAL_LOG ?= last-serial.log
 # Hard cap for `make test`, in seconds: a hung suite must fail, not hang CI.
 TEST_TIMEOUT ?= 300
+# Input fed to the guest's serial console after $(STDIN_DELAY) seconds, so the
+# guest has reached its reader. /dev/null keeps the suite non-interactive.
+STDIN ?= /dev/null
+STDIN_DELAY ?= 2
 
 build: preflight $(KERNEL_BIN) fs-img
 
@@ -104,7 +108,7 @@ run-inner: qemu-version-check build
 	@echo "interactive QEMU: Ctrl-A x quits, Ctrl-C/Ctrl-D go to the guest"
 	@qemu-system-riscv64 $(QEMU_ARGS)
 
-# Harness run: same build as `run`, but stdin is /dev/null, TEST defaults to
+# Harness run: same build as `run`, but stdin is $(STDIN), TEST defaults to
 # the usertests suite, and the serial console is teed to $(SERIAL_LOG) as it
 # runs, so a crash or a timeout still leaves the whole log. Exits 0 iff QEMU
 # exits 0; make itself reports a failed recipe as status 2, so the raw QEMU
@@ -114,7 +118,7 @@ run-inner: qemu-version-check build
 test: TEST = 1
 test: qemu-version-check build
 	@echo "serial log: $(SERIAL_LOG)"
-	@bash -o pipefail -c 'timeout --foreground $(TEST_TIMEOUT) qemu-system-riscv64 $(QEMU_ARGS) </dev/null 2>&1 | tee $(SERIAL_LOG); \
+	@bash -o pipefail -c 'timeout --foreground $(TEST_TIMEOUT) qemu-system-riscv64 $(QEMU_ARGS) < <(sleep $(STDIN_DELAY); cat $(STDIN)) 2>&1 | tee $(SERIAL_LOG); \
 		status=$$?; \
 		echo $$status > $(SERIAL_LOG).status; \
 		if [ $$status -eq 124 ]; then echo "[test] TIMEOUT after $(TEST_TIMEOUT)s"; \

@@ -108,7 +108,8 @@ gone. A call returns one of these values on failure:
 | −1 | `EPERM` | `chmod` unless the caller is root or the owner; `chown` and `mknod` unless root |
 | −2 | `ENOENT` | `open`/`exec`: no such file; `open("")`; a `#!` interpreter that does not exist |
 | −3 | `ESRCH` | `kill`/`waittid`: no such process or thread |
-| −6 | `ENXIO` | `open` of a character or block device node, or of a FIFO inode: no device table until M3.1, no pipe file until M6.2 (`docs/kernel/perm.md` §5/§9) |
+| −4 | `EINTR` | `read` on the console after ISIG saw `^C`; the process is terminated before user code sees it until M3.2 installs handlers (`docs/kernel/tty.md` §7) |
+| −6 | `ENXIO` | `open` of a special file no driver answers: `/dev/null`, `/dev/zero`, the memory devices and every FIFO node until M6.2 (`docs/kernel/tty.md` §7) |
 | −7 | `E2BIG` | `exec`: the `argv` and `envp` pointers and bytes do not fit the user stack |
 | −8 | `ENOEXEC` | `exec`: an image the `elf` parser refuses (`ElfError`), a wrong machine or non-`ET_EXEC` image, no loadable segment, out-of-range or overlapping segments, an empty `#!` interpreter, or a `#!` chain deeper than 4 (`docs/kernel/elf.md` §5/§6) |
 | −9 | `EBADF` | `read`/`write`/`close`/`dup`: bad descriptor |
@@ -131,8 +132,8 @@ gone. A call returns one of these values on failure:
 **M2.3.** Until M6.1 adds the credential calls every process is the superuser, so
 the `EPERM` rows and every `EACCES` from the permission predicate stay dormant; the
 only observable refusals are `exec`/`spawn` of a non-regular file and `access` of
-a path that does not resolve. `ENXIO` needs a
-device node to open, and every image has `/dev` since M2.3 (`docs/kernel/perm.md` §9).
+a path that does not resolve. `ENXIO` needs a special file that no driver
+answers; the console has one since M3.1 (`docs/kernel/tty.md` §2).
 
 **`waittid` takes a status pointer**, like `waitpid`: `waittid(tid, int *status)`
 returns the tid. An exit code is therefore never the syscall result, so a

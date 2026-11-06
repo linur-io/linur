@@ -36,7 +36,7 @@ in the subsystem document named in §3. A number is added here and in
 | 49 | `chdir` | `path` | 0 | `ENOENT`, `ENOTDIR`, `ENAMETOOLONG`, `EFAULT` |
 | 53 | `chmod` | `path`, `mode` | 0 | `ENOENT`, `ENOTDIR`, `EPERM`, `ENAMETOOLONG`, `EFAULT` |
 | 54 | `chown` | `path`, `uid`, `gid` | 0 | `ENOENT`, `ENOTDIR`, `EPERM`, `ENAMETOOLONG`, `EFAULT` |
-| 56 | `open` | `path`, `flags`, `mode` | fd | `ENOENT`, `EEXIST`, `ENOTDIR`, `EISDIR`, `EINVAL`, `ENAMETOOLONG`, `EFAULT` |
+| 56 | `open` | `path`, `flags`, `mode` | fd | `ENOENT`, `EEXIST`, `ENOTDIR`, `EISDIR`, `EINVAL`, `ENAMETOOLONG`, `ENXIO`, `EFAULT` |
 | 61 | `getdents64` | `fd`, `buf`, `len` | bytes written | `EBADF`, `ENOTDIR`, `EFAULT` |
 | 62 | `lseek` | `fd`, `offset`, `whence` | new offset | `EBADF`, `ESPIPE`, `EINVAL` |
 | 79 | `stat` | `path`, `buf` | 0 | `ENOENT`, `ENOTDIR`, `ENAMETOOLONG`, `EFAULT` |
@@ -54,8 +54,9 @@ in the subsystem document named in §3. A number is added here and in
 `unlink(path, AT_REMOVEDIR)` at the libc layer. `open`'s `mode` is the permission
 bits a file created with `O_CREAT` gets, masked by umask (M2.3).
 
-Since M2.3 every path-taking call in the table can also return `EACCES`, and
-`open` of a special file returns `ENXIO` (`docs/kernel/perm.md` §6).
+Since M2.3 every path-taking call in the table can also return `EACCES`. Since
+M3.1 `open` of a character device answers through the device table
+(`docs/kernel/tty.md` §2) and returns `ENXIO` only when no driver backs the node.
 
 ## 3. Where the semantics live
 
@@ -64,6 +65,8 @@ Since M2.3 every path-taking call in the table can also return `EACCES`, and
 | `getcwd`, `mkdir`, `unlink`, `link`, `rename`, `chdir`, `open`, `getdents64`, `lseek`, `stat`, `fstat` | `docs/kernel/vfs.md` §4–§11 |
 | `mknod`, `access`, `chmod`, `chown`, `umask` | `docs/kernel/perm.md` §6–§7 |
 | `brk`, `munmap`, `mmap`, `dup2`, `spawn`, `trace`, `set_priority` | `docs/kernel/syscalls.md` §3–§9 |
+
+The console's `read` and `write` are specified in `docs/kernel/tty.md` §4 and §7.
 
 `exec` and `spawn` resolve their path through the same cwd-relative walker as the
 calls above; `envp`, `#!` scripts and the loader are specified in

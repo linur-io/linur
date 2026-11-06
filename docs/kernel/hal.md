@@ -40,8 +40,10 @@ heap, page table, trap handler or lock exists.
 | `x86_boot::Uart` | x86_64, QEMU `pc` | 16550 UART at COM1 `0x3F8` | — |
 | `x86_boot::DebugExit` | x86_64, QEMU `pc` | — | `isa-debug-exit` at `0x501` |
 
-Both kernels route their real console output and their real exit through these
-traits; they are not parallel implementations kept for the test's sake.
+Both kernels route their own console output and their real exit through these
+traits; they are not parallel implementations kept for the test's sake. The
+console a user program writes to is the tty of `docs/kernel/tty.md` §4, which
+drives the UART directly; `Console` stays the kernel's message sink until M5.5.
 
 ## 3. Invariants
 

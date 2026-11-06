@@ -235,16 +235,17 @@ when every case held, the shape `dev_test` uses.
 | empty line at `^D` | `0x04` | `read` 0 |
 | `^C` while blocked | `0x03` | the process dies with `SIGINT` |
 
-The harness feeds the file in chunks because the UART holds 16 bytes and the
-program only polls inside `read`. `os/Makefile` gains
+The harness feeds the whole file in one go after a delay. QEMU's serial backend
+holds the bytes until the UART receive FIFO has room, so the 31-byte burst
+survives the 16-byte FIFO (measured, `notes/m31.md`). `os/Makefile` gains
 `STDIN ?= /dev/null` and `STDIN_DELAY ?= 2`; the test target feeds
 `(sleep $(STDIN_DELAY); cat $(STDIN))` into QEMU's stdin through process
 substitution, so the pipeline keeps one stage and `pipefail` keeps the raw QEMU
 status. `make run` is unchanged.
 
 `scripts/verify.sh` gains one phase next to the lone-sleeper boot:
-`TEST=tty_test`, `TEST_TIMEOUT=60`, and the input above written with
-`printf`, one chunk per second. The phase asserts: QEMU status 1 (the `^C`
+`TEST=tty_test`, `STDIN_DELAY=6`, `TEST_TIMEOUT=60`, and the input above written
+by one `printf`. The phase asserts: QEMU status 1 (the `^C`
 death of pid 0 collapses to 1), `tty_test: 6/6 passed`, both `^C` markers
 `[kernel] Killed, SIGINT=2` and
 `[kernel] Idle process exit with exit_code -2`, and two echo markers. An echoed

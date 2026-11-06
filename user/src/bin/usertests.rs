@@ -8,6 +8,7 @@ extern crate user_lib;
 // Every program in src/bin is in SUCC_TESTS, in FAIL_TESTS, or in this list.
 // Not in either suite, and why:
 //   count_lines  reads stdin until EOF; exercised by the shell pipeline (M3.3)
+//   tty_test     reads stdin; booted alone with a fed console (docs/kernel/tty.md §8)
 //   infloop      never returns; it exists to test ^C once signals land (M3.2)
 //   initproc     the init process itself
 //   user_shell   interactive by design

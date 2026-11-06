@@ -71,6 +71,40 @@ if [ "$mode" = suite ]; then
     fi
 fi
 
+# The console tty (docs/kernel/tty.md §8): one boot with input fed to the serial
+# console. The last byte is ^C, which kills pid 0, so a pass is QEMU status 1,
+# the passed line, two echoed line ends and the two SIGINT lines.
+tty_exit=skipped
+tty_marker=skipped
+tty_echo=skipped
+tty_sigint=skipped
+if [ "$mode" = suite ]; then
+    tty_exit=missing
+    tty_marker=fail
+    tty_echo=fail
+    tty_sigint=fail
+    if [ "$build_user" = pass ] && [ "$build_kernel" = pass ]; then
+        printf 'hello\ncrlf\rab\177c\njunk\025ok\ntail\004\004\003' >"$dir/tty-input"
+        make -C os test TEST=tty_test STDIN="$root/$dir/tty-input" STDIN_DELAY=6 \
+            TEST_TIMEOUT=60 SERIAL_LOG="$root/$dir/tty-serial.log" >"$dir/tty-boot.log" 2>&1
+        if [ -f "$dir/tty-serial.log.status" ]; then
+            tty_exit=$(cat "$dir/tty-serial.log.status")
+        fi
+        if [ -f "$dir/tty-serial.log" ]; then
+            grep -aqF 'tty_test: 6/6 passed' "$dir/tty-serial.log" && tty_marker=pass
+            cr=$(printf '\r')
+            if grep -aqF "hello$cr" "$dir/tty-serial.log" &&
+                grep -aqF "junk$cr" "$dir/tty-serial.log"; then
+                tty_echo=pass
+            fi
+            if grep -aqF 'Killed, SIGINT=2' "$dir/tty-serial.log" &&
+                grep -aqF 'Idle process exit with exit_code -2' "$dir/tty-serial.log"; then
+                tty_sigint=pass
+            fi
+        fi
+    fi
+fi
+
 # M1.5 x86_64 boot path (docs/kernel/x86-boot.md): compile-only check, image build,
 # then boot. A pass is raw QEMU status 33 plus both serial markers. --negative
 # exercises the riscv64 bad boot only, so the x86 phases report skipped there.
@@ -164,6 +198,22 @@ if [ "$mode" = suite ]; then
             reason="$solo_reason"
         fi
     fi
+    tty_reason=""
+    if [ "$tty_exit" != 1 ]; then
+        tty_reason="tty boot exited $tty_exit (expected 1)"
+    elif [ "$tty_marker" != pass ]; then
+        tty_reason="tty_test did not report 6/6 passed"
+    elif [ "$tty_echo" != pass ]; then
+        tty_reason="the console echoed no line end"
+    elif [ "$tty_sigint" != pass ]; then
+        tty_reason="^C did not kill the console reader"
+    fi
+    if [ -n "$tty_reason" ]; then
+        verdict=fail
+        if [ -z "$reason" ]; then
+            reason="$tty_reason"
+        fi
+    fi
 fi
 
 if [ "$mode" = negative ]; then
@@ -191,7 +241,7 @@ fi
 
 cat >"$dir/report.json" <<EOF
 {
-  "schema": 1,
+  "schema": 2,
   "mode": "$mode",
   "commit": "$commit",
   "dirty": $dirty,
@@ -224,6 +274,16 @@ cat >"$dir/report.json" <<EOF
       "marker": "$solo_marker"
     }
   },
+  "tty": {
+    "app": "tty_test",
+    "boot": {
+      "exit_code": "$tty_exit",
+      "expected": "1"
+    },
+    "marker": "$tty_marker",
+    "echo": "$tty_echo",
+    "sigint": "$tty_sigint"
+  },
   "tests": {
     "expected": $expected_tests,
     "reported": $reported,
@@ -245,6 +305,7 @@ EOF
     echo "boot: exit $boot_exit, timeout $timed_out"
     echo "x86_64: check $x86_check, image $x86_build, boot exit $x86_boot_exit, serial $x86_serial (expected 33)"
     echo "solo: sleep_simple exit $solo_exit, marker $solo_marker (expected 0)"
+    echo "tty: tty_test exit $tty_exit, marker $tty_marker, echo $tty_echo, sigint $tty_sigint (expected exit 1)"
     echo "tests: $passed/$reported passed, $failed failed (expected $expected_tests)"
     if [ -n "$reason" ]; then
         echo "reason: $reason"

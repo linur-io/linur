@@ -177,7 +177,7 @@ pub fn lookup(cwd: &Arc<Dentry>, path: &str, cred: Cred) -> Result<Arc<Dentry>, 
 /// Resolve the parent directory of `path` and the final component name.
 pub fn lookup_parent(cwd: &Arc<Dentry>, path: &str, cred: Cred) -> Result<(Arc<Dentry>, String), isize>;
 /// Open `path` with Linux flags; the file keeps its own offset.
-pub fn open(cwd: &Arc<Dentry>, path: &str, flags: OpenFlags, mode: u32, cred: Cred) -> Result<Arc<OSInode>, isize>;
+pub fn open(cwd: &Arc<Dentry>, path: &str, flags: OpenFlags, mode: u32, cred: Cred) -> Result<Arc<dyn File>, isize>;
 /// Absolute path of a directory, for getcwd.
 pub fn absolute_path(dentry: &Arc<Dentry>) -> Result<String, isize>;
 /// Whole-file read, for exec and spawn.
@@ -232,10 +232,12 @@ pub trait File: Send + Sync {
   result or an unknown whence is `EINVAL`; the returned offset is `usize`.
   `getdents` serialises `linux_dirent64` entries (§9) from the inode's current
   directory offset; a non-directory is `ENOTDIR`.
-* A special file (`S_IFCHR`, `S_IFBLK`, `S_IFIFO`) opens with `ENXIO`: there is
-  no device table until M3.1 and no pipe file until M6.2 (`docs/kernel/perm.md` §5).
-* `Stdin`/`Stdout` report a character device and `Pipe` a FIFO in `stat`; both
-  keep `ESPIPE` for `lseek`. Pipes keep the current blocking read/write.
+* A special file (`S_IFCHR`, `S_IFBLK`, `S_IFIFO`) goes to the device table
+  (`docs/kernel/tty.md` §2): `/dev/console` opens, and a node without a driver
+  is `ENXIO` until M6.2 (`docs/kernel/perm.md` §5).
+* The console descriptors 0, 1 and 2 report a character device with `st_rdev`
+  `makedev(5, 1)`, and `Pipe` reports a FIFO in `stat`; both keep `ESPIPE` for
+  `lseek`. Pipes keep the current blocking read/write.
 * The process fd table becomes `Vec<Option<FileDescriptor>>` with
   `FileDescriptor { file: Arc<dyn File>, cloexec: bool }`. `dup`/`dup2` share
   the file (and therefore its offset) but clear `cloexec` on the new descriptor,
@@ -250,8 +252,9 @@ Numbers, arguments and per-call error sets are in `docs/kernel/syscall.md` §2.
 `unlinkat`'s flags are `AT_REMOVEDIR` = 0x200 (Linux); `rmdir(path)` is
 `unlink(path, AT_REMOVEDIR)` at the libc layer. `open`'s `mode` is the permission
 bits a file created with `O_CREAT` gets, masked by umask (M2.3). Device dispatch
-is M3.1. Since M2.3 every path-taking call can also return `EACCES`, and `open`
-of a special file returns `ENXIO` (`docs/kernel/perm.md` §6).
+arrived in M3.1 (`docs/kernel/tty.md` §2). Since M2.3 every path-taking call can
+also return `EACCES`; `open` of a special file answers through the device table
+and returns `ENXIO` only when no driver backs the node.
 
 `exec` and `spawn` resolve their path through the same walker as `open`, relative
 to the process cwd. `exec`/`spawn` of a non-regular file is `EACCES` since M2.3, as
@@ -356,7 +359,8 @@ Permissions, modes, device nodes and the mount table left this section in M2.3
 (`docs/kernel/block.md`): the checks, `chmod`/`chown`/`umask`/`access`/`mknod`, the
 one-filesystem mount table in `os/src/fs/mount.rs`, the `/dev` directory and its
 device nodes, the hash-queue cache with delayed write and the virtio-blk driver in
-`os/src/drivers/block/` are all in. Still out: `mount()`/`umount()` and per-inode
+`os/src/drivers/block/` are all in. The device table and the console tty
+arrived in M3.1 (`docs/kernel/tty.md`). Still out: `mount()`/`umount()` and per-inode
 superblock back-pointers (M6.1), a dentry cache (not scheduled), symlinks (DEFER).
 The `Dentry` shape did not change; the walker still never crosses a mount point.
 

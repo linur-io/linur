@@ -16,8 +16,8 @@ make test TEST=<app>          # boots one app as init (e.g. TEST=hello_world)
 ```
 
 `make test` runs `timeout --foreground $(TEST_TIMEOUT) qemu-system-riscv64
-$(QEMU_ARGS) </dev/null 2>&1 | tee last-serial.log` under `bash -o pipefail`,
-so:
+$(QEMU_ARGS) < <(sleep $(STDIN_DELAY); cat $(STDIN)) 2>&1 | tee last-serial.log`
+under `bash -o pipefail`, so:
 
 * the log is `os/last-serial.log`, covered by `os/last-*` in `.gitignore`
   (verified with `git check-ignore`); `SERIAL_LOG=<path>` overrides it;
@@ -32,6 +32,9 @@ so:
   boots that program as init. `make run` keeps the interactive `initproc` shell,
   and `TEST_TIMEOUT` (default 300 s) bounds any run that never terminates, so a
   hung suite fails with `[test] TIMEOUT` and CI does not hang.
+* `STDIN` (default `/dev/null`) is fed to the guest's serial console after
+  `STDIN_DELAY` seconds (default 2). `make test TEST=tty_test STDIN=<file>
+  STDIN_DELAY=6` is the M3.1 console test (`docs/kernel/tty.md` §8).
 
 `make run` stays interactive. Capture your own interactive session — serial
 output only — with:
@@ -67,8 +70,9 @@ both:
   multiplexer that uses Ctrl-A as its prefix swallows the escape: send the
   prefix twice.
 * Keys never help when stdin is not QEMU's stdin: `make test` hands QEMU
-  `/dev/null`, so `Ctrl-A` sequences cannot arrive. That is why the harness
-  needs a signal (`Ctrl-C`); no guest keystroke helps.
+  `/dev/null` unless `STDIN=<file>` is given, so `Ctrl-A` sequences normally
+  cannot arrive. That is why the harness needs a signal (`Ctrl-C`); with
+  `STDIN`, guest keystrokes arrive but the monitor escape does not.
 
 ## 2. Panic and stack trace
 

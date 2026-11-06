@@ -128,7 +128,9 @@ impl<T> SpinMutex<T> {
 
 * The kernel one guards the driver's queue state. It is taken in syscall context,
   where the driver polls a completion; no interrupt handler touches it, so it does
-  not need to disable interrupts (M3.1's device layer revisits that).
+  not need to disable interrupts. The console tty is polled the same way
+  (`docs/kernel/tty.md` §3); the sentence changes when an interrupt handler
+  arrives.
 * easy-fs cannot depend on the kernel, so it carries the same lock for the cache
   manager, each cache and `EasyFileSystem`; the two implementations are
   deliberately separate and documented as such.

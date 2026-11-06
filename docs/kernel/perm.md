@@ -159,17 +159,17 @@ permission and boot-time resolution has no process to read it from:
 ```rust
 pub fn lookup(cwd: &Arc<Dentry>, path: &str, cred: Cred) -> Result<Arc<Dentry>, isize>;
 pub fn lookup_parent(cwd: &Arc<Dentry>, path: &str, cred: Cred) -> Result<(Arc<Dentry>, String), isize>;
-pub fn open(cwd: &Arc<Dentry>, path: &str, flags: OpenFlags, mode: u32, cred: Cred) -> Result<Arc<OSInode>, isize>;
+pub fn open(cwd: &Arc<Dentry>, path: &str, flags: OpenFlags, mode: u32, cred: Cred) -> Result<Arc<dyn File>, isize>;
 ```
 
 `open`'s `mode` is the permission bits a `O_CREAT` file gets, already masked by
-umask. A special file (`S_IFCHR`, `S_IFBLK`, `S_IFIFO`) opens with `ENXIO`: there
-is no device table until M3.1 and no pipe-file until M6.2, and pretending
-otherwise would be the dishonesty this milestone avoids. The permission check
-runs before that type dispatch, so a caller that may not read a device node gets
-`EACCES`; only a caller that may read it gets `ENXIO` (nothing observes the
-difference while every process is root). `O_TRUNC` and `O_DIRECTORY` keep their
-M2.2 meaning for regular files and directories.
+umask. The permission check runs before the type dispatch, so a caller that may
+not read a device node still gets `EACCES`. A regular file becomes an `OSInode`.
+A character or block device goes to the device table (`docs/kernel/tty.md` §2):
+`/dev/console` opens as the console tty, and a node no driver answers —
+`/dev/null`, `/dev/zero`, the memory devices, every FIFO node — is `ENXIO` until
+M6.2. `O_TRUNC` and `O_DIRECTORY` keep their M2.2 meaning for regular files and
+directories; `O_TRUNC` on a device node is ignored.
 
 `os/src/fs/mount.rs` (new) owns the mount table:
 
@@ -272,8 +272,8 @@ Fields that change value in M2.3 (`docs/kernel/vfs.md` §8 keeps the layout):
 | `st_nlink` | unchanged |
 | `st_size`, `st_blocks` | 0 for a device node |
 
-`Stdin`/`Stdout` keep `S_IFCHR | 0o666` with `st_rdev` 0 (the console is not a
-device node yet; M3.1 wires it), pipes keep `S_IFIFO | 0o600`.
+Descriptors 0, 1 and 2 are the console tty (`docs/kernel/tty.md` §6):
+`S_IFCHR | 0o666` with `st_rdev` `makedev(5, 1)`. Pipes keep `S_IFIFO | 0o600`.
 
 ## 9. The `/dev` directory and its device nodes
 
@@ -285,9 +285,10 @@ The image packer creates, in every image:
 * `/dev/console`, `S_IFCHR | 0o666`, device `makedev(5, 1)`.
 
 They are ordinary inodes of the one filesystem: `getdents` lists them, `stat`
-reports `S_IFCHR` and `rdev`, `unlink` removes them, and `open` answers `ENXIO`
-until the device table exists (M3.1) and the devices are real (M6.2). A test may
-create further nodes with `mknod` in its own directory.
+reports `S_IFCHR` and `rdev`, `unlink` removes them, and `open` answers through
+the device table since M3.1: `/dev/console` is the console tty, and `/dev/null`
+and `/dev/zero` stay `ENXIO` until M6.2 gives them drivers. A test may create
+further nodes with `mknod` in its own directory.
 
 ## 10. Errors
 
@@ -312,8 +313,9 @@ case held; a failure prints the case name.
   `chown` of a missing path are `ENOENT`; `exec("/")` is `EACCES`.
 * `dev_test`: `/dev` is a directory; `/dev/null`, `/dev/zero` and
   `/dev/console` are `S_IFCHR`, mode `0o666`, with the device numbers of §9;
-  `getdents` of `/dev` lists exactly the three nodes plus `.` and `..`; opening
-  one is `ENXIO` for both read and write; `mknod` creates a character node with
+  `getdents` of `/dev` lists exactly the three nodes plus `.` and `..`;
+  `/dev/null` opens as `ENXIO` for both read and write; `mknod` creates a
+  character node with
   the requested `rdev` and `nlink` 1, umask masks its permission bits, an existing
   name is `EEXIST`, a missing parent is `ENOENT`, `S_IFDIR` is `EINVAL`, a FIFO
   node stats as `S_IFIFO` and opens as `ENXIO`.
