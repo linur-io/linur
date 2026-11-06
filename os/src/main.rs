@@ -57,6 +57,7 @@ pub fn rust_main() -> ! {
     clear_bss();
     info!("[kernel] Hello, world!");
     mm::init();
+    drivers::uart::init();
     mm::remap_test();
     trap::init();
     trap::enable_timer_interrupt();

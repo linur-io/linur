@@ -8,8 +8,12 @@ pub const MEMORY_END: usize = 0x8800_0000;
 
 pub const MMIO: &[(usize, usize)] = &[
     (0x0010_0000, 0x00_2000), // VIRT_TEST/RTC  in virt machine
+    (0x1000_0000, 0x00_1000), // NS16550A UART in virt machine
     (0x1000_1000, 0x00_1000), // Virtio Block in virt machine
 ];
+
+/// The NS16550A UART behind the console (docs/kernel/tty.md §3).
+pub const UART0: usize = 0x1000_0000;
 
 /// The virtio-MMIO slot that carries the block drive (docs/kernel/block.md §2).
 pub const VIRTIO0: usize = 0x1000_1000;
