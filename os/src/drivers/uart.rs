@@ -43,14 +43,12 @@ pub fn init() {
 }
 
 /// Write one byte, waiting for the transmitter to be empty.
-#[allow(dead_code)] // the console tty calls this once it lands
 pub fn put_byte(byte: u8) {
     while read(LSR) & LSR_THR_EMPTY == 0 {}
     write(RBR_THR, byte);
 }
 
 /// The byte waiting in the receive register, if any.
-#[allow(dead_code)] // the console tty calls this once it lands
 pub fn poll_byte() -> Option<u8> {
     (read(LSR) & LSR_DATA_READY != 0).then(|| read(RBR_THR))
 }

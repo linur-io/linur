@@ -10,6 +10,8 @@ pub const EPERM: isize = -1;
 pub const ENOENT: isize = -2;
 /// No such process or thread.
 pub const ESRCH: isize = -3;
+/// Interrupted system call: the console read saw `^C`.
+pub const EINTR: isize = -4;
 /// No such device or address: a special file has no driver.
 pub const ENXIO: isize = -6;
 /// Argument list too long.

@@ -27,6 +27,8 @@ pub const EPERM: i32 = 1;
 pub const ENOENT: i32 = 2;
 /// No such process or thread.
 pub const ESRCH: i32 = 3;
+/// Interrupted system call: the console read saw `^C`.
+pub const EINTR: i32 = 4;
 /// No such device or address: a special file has no driver.
 pub const ENXIO: i32 = 6;
 /// Argument list too long.

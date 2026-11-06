@@ -3,7 +3,8 @@
 //!
 //! Every trap runs with interrupts disabled in this kernel, so a lock taken in a
 //! syscall cannot be preempted, and an interrupt handler must never take one of
-//! these. M3.1's device layer revisits that when completions become IRQ-driven.
+//! these. M3.1 keeps the console polled (docs/kernel/tty.md §3), so the rule
+//! still holds.
 
 use core::cell::UnsafeCell;
 use core::hint::spin_loop;

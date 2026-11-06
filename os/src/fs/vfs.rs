@@ -2,6 +2,7 @@
 //! Kernel VFS objects, the path walker, open and the metadata (docs/kernel/vfs.md §4,
 //! §7; docs/kernel/perm.md §5, §6).
 
+use super::File;
 use super::OSInode;
 use super::mount;
 use super::perm::{Cred, MAY_EXEC, MAY_READ, MAY_WRITE, permission};
@@ -298,7 +299,7 @@ pub fn open(
     flags: OpenFlags,
     mode: u32,
     cred: Cred,
-) -> Result<Arc<OSInode>, isize> {
+) -> Result<Arc<dyn File>, isize> {
     if flags.bits() & !OpenFlags::all().bits() != 0 || flags.bits() & O_ACCMODE == O_ACCMODE {
         return Err(EINVAL);
     }
@@ -334,9 +335,10 @@ pub fn open(
                     mask |= MAY_WRITE;
                 }
                 permission(&inode, mask, cred)?;
-                // a special file has no driver behind it yet (M3.1, M6.2)
+                // a device node reaches its driver (M3.1); every other special
+                // file has none until M6.2
                 if inode.mode() & S_IFMT != S_IFREG {
-                    return Err(ENXIO);
+                    return crate::drivers::dev::open(inode.dev(), readable, writable).ok_or(ENXIO);
                 }
                 if flags.contains(OpenFlags::TRUNC) {
                     inode.truncate();

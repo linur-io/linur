@@ -6,7 +6,6 @@ mod mount;
 mod perm;
 mod pipe;
 mod stat;
-mod stdio;
 mod vfs;
 
 use crate::errno::{ENOTDIR, ESPIPE};
@@ -56,7 +55,6 @@ pub use mount::root;
 pub use perm::{Cred, MAY_EXEC, MAY_WRITE, permission};
 pub use pipe::make_pipe;
 pub use stat::{S_IFBLK, S_IFCHR, S_IFIFO, S_IFMT, S_IFREG, Stat};
-pub use stdio::{Stdin, Stdout};
 pub use vfs::{
     Dentry, Inode, OpenFlags, absolute_path, lookup, lookup_parent, open, read_all, stat,
 };

@@ -5,7 +5,8 @@ use super::manager::insert_into_pid2process;
 use super::{PidHandle, pid_alloc};
 use super::{SignalFlags, add_task};
 use crate::config::USER_STACK_SIZE;
-use crate::fs::{Dentry, FileDescriptor, Stdin, Stdout, root};
+use crate::drivers::tty::TtyFile;
+use crate::fs::{Dentry, FileDescriptor, root};
 use crate::mm::{KERNEL_SPACE, MemorySet, copy_to_user};
 use crate::sync::{Condvar, Mutex, Semaphore, UPSafeCell};
 use crate::trap::{TrapContext, trap_handler};
@@ -222,12 +223,20 @@ impl ProcessControlBlock {
                     gid: 0,
                     umask: 0o022,
                     fd_table: vec![
-                        // 0 -> stdin
-                        Some(FileDescriptor::new(Arc::new(Stdin), false)),
-                        // 1 -> stdout
-                        Some(FileDescriptor::new(Arc::new(Stdout), false)),
-                        // 2 -> stderr
-                        Some(FileDescriptor::new(Arc::new(Stdout), false)),
+                        // 0 -> the console, read-only
+                        Some(FileDescriptor::new(
+                            Arc::new(TtyFile::new(true, false)),
+                            false,
+                        )),
+                        // 1 and 2 -> the console, write-only
+                        Some(FileDescriptor::new(
+                            Arc::new(TtyFile::new(false, true)),
+                            false,
+                        )),
+                        Some(FileDescriptor::new(
+                            Arc::new(TtyFile::new(false, true)),
+                            false,
+                        )),
                     ],
                     signals: SignalFlags::empty(),
                     tasks: Vec::new(),
