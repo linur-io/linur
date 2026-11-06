@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The Linux riscv64 `struct stat` (docs/vfs.md §8).
+//! The Linux riscv64 `struct stat` (docs/kernel/vfs.md §8).
 
 /// The file-type mask of `st_mode`.
 pub const S_IFMT: u32 = 0o170000;

@@ -71,7 +71,7 @@ fn easy_fs_pack() -> std::io::Result<()> {
         // write data to easy-fs
         inode.write_at(0, all_data.as_slice());
     }
-    // the /dev device nodes of docs/perm.md §9
+    // the /dev device nodes of docs/kernel/perm.md §9
     let dev = root_inode.create_dir("dev", 0o755, 0, 0).unwrap();
     dev.create_node("null", S_IFCHR | 0o666, 0, 0, makedev(1, 3))
         .unwrap();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Open-file objects over VFS inodes (docs/vfs.md §5, §9).
+//! Open-file objects over VFS inodes (docs/kernel/vfs.md §5, §9).
 
 use super::mount;
 use super::vfs;

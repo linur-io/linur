@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Shared by `os/build.rs` and `user/build.rs`: compile the `linur-io/alloc` C
-// heap for cargo's target and return the object path (docs/alloc.md §5).
+// heap for cargo's target and return the object path (docs/kernel/alloc.md §5).
 //
 // Included rather than imported: `include!` keeps the kernel free of a helper
 // crate whose only job would be these sixty lines.
@@ -25,7 +25,7 @@ fn compile_alloc() -> PathBuf {
     let source = submodule.join("src/lr_alloc.c");
     if !source.exists() {
         panic!(
-            "{} is missing: run `git submodule update --init` (docs/alloc.md §6)",
+            "{} is missing: run `git submodule update --init` (docs/kernel/alloc.md §6)",
             source.display()
         );
     }
@@ -63,7 +63,7 @@ fn compile_alloc() -> PathBuf {
         "x86_64-unknown-none" => {
             cc.args(["--target=x86_64-unknown-none", "-mno-red-zone"]);
         }
-        target => panic!("no clang flags for target {target} (docs/alloc.md §5)"),
+        target => panic!("no clang flags for target {target} (docs/kernel/alloc.md §5)"),
     }
     let status = cc
         .status()
@@ -92,5 +92,5 @@ fn compiler() -> PathBuf {
                 .status()
                 .is_ok_and(|status| status.success())
         })
-        .unwrap_or_else(|| panic!("no clang found: install one or set CLANG (docs/alloc.md §5)"))
+        .unwrap_or_else(|| panic!("no clang found: install one or set CLANG (docs/kernel/alloc.md §5)"))
 }

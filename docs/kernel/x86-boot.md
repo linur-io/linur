@@ -1,7 +1,7 @@
 # linur — x86_64 boot path (M1.5)
 
 Status: interface contract for M1.5. Read with `spec/02` (M1.5 deliverable),
-`spec/00` D12 and `docs/hal.md`.
+`spec/00` D12 and `docs/kernel/hal.md`.
 
 ## 1. Scope and non-goals
 

@@ -121,4 +121,4 @@
 | ch5-lab2 | `2a242b5` | stride 调度 + `setprio` |
 | ch6-lab | `c82eb2d` | `link` / `unlink` / `stat` |
 
-M2.1 已把五个提交全部恢复：语义移植到 M1 ABI，不做 cherry-pick（`docs/reland.md`）。
+M2.1 已把五个提交全部恢复：语义移植到 M1 ABI，不做 cherry-pick（`docs/kernel/syscalls.md`）。

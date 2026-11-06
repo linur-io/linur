@@ -246,7 +246,7 @@ as good as `-Cforce-frame-pointers=yes`.
 ## 5. x86_64 boot path
 
 The x86_64 target boots the M1.5 minimal boot kernel only (loader → long mode →
-serial → exit); the full port is M5.4, and `docs/x86_64-boot.md` is the contract.
+serial → exit); the full port is M5.4, and `docs/kernel/x86-boot.md` is the contract.
 
 ```sh
 make -C x86-boot preflight   # target and llvm-objcopy present; never downloads
@@ -259,7 +259,7 @@ make -C x86-boot test        # image + QEMU, requires status 33
   (the `make verify` run uses `verify/x86-serial.log`).
 * Pass is status `33` **and** `[x86_64] long mode` plus `[x86_64] serial ok`
   in the log: `Exit::exit(0)` writes `0x10` to `isa-debug-exit`, and QEMU
-  turns that into `(0x10 << 1) | 1` (`docs/hal.md` §3).
+  turns that into `(0x10 << 1) | 1` (`docs/kernel/hal.md` §3).
 * Status `0` means failure: with `-no-reboot` a guest reset (a triple fault,
   e.g. an unmapped page) stops QEMU with 0. `124` (`TEST_TIMEOUT`, 60 s) and
   every other value mean failure too.

@@ -29,7 +29,7 @@ pub struct ProcessControlBlockInner {
     pub children: Vec<Arc<ProcessControlBlock>>,
     pub exit_code: i32,
     pub cwd: Arc<Dentry>,
-    /// User id every permission check runs as (docs/perm.md §2).
+    /// User id every permission check runs as (docs/kernel/perm.md §2).
     pub uid: u32,
     /// Group id every permission check runs as.
     pub gid: u32,

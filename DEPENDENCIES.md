@@ -28,7 +28,7 @@ M1.5 crates add no third-party dependency — `hal` is dependency-free and `x86-
 depends only on `hal` — and both are our own Tier-0 crates, so `deny.toml` lists them
 in its allow set and they have no row here. `elf` (M2.5) is in the same position: a
 dependency-free Tier-0 crate of ours. The heap allocator is not a crate: it is the C
-module at `alloc/` (`docs/alloc.md`), so it has no row here either.
+module at `alloc/` (`docs/kernel/alloc.md`), so it has no row here either.
 
 ## Kernel-image graph
 

@@ -14,7 +14,7 @@ use core::arch::asm;
 use lazy_static::*;
 use riscv::register::satp;
 
-/// `e_machine` of RISC-V, the machine this kernel runs (docs/elf.md §3).
+/// `e_machine` of RISC-V, the machine this kernel runs (docs/kernel/elf.md §3).
 const EM_RISCV: u16 = 243;
 /// `e_type` of a static executable; a PIE image (3) is not supported.
 const ET_EXEC: u16 = 2;
@@ -197,7 +197,7 @@ impl MemorySet {
         let mut memory_set = Self::new_bare();
         // map trampoline
         memory_set.map_trampoline();
-        // map the loadable segments of an image this machine can run (docs/elf.md §3)
+        // map the loadable segments of an image this machine can run (docs/kernel/elf.md §3)
         let elf = elf::parse(elf_data).ok()?;
         // F2: ELF, static, non-PIE; the x86_64 machine arrives at M5.4
         if elf.machine() != EM_RISCV || elf.kind() != ET_EXEC {

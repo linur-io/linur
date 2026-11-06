@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! A spinlock for state touched in syscall context (docs/block.md §6).
+//! A spinlock for state touched in syscall context (docs/kernel/block.md §6).
 //!
 //! Every trap runs with interrupts disabled in this kernel, so a lock taken in a
 //! syscall cannot be preempted, and an interrupt handler must never take one of

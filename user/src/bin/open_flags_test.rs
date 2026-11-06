@@ -90,7 +90,7 @@ pub fn main() -> i32 {
         ),
     );
 
-    // O_CREAT no longer truncates (docs/vfs.md §7).
+    // O_CREAT no longer truncates (docs/kernel/vfs.md §7).
     let fd = open("of_a\0", OpenFlags::WRONLY, 0);
     t.check("write keepme", write(fd as usize, b"keepme") == 6);
     close(fd as usize);

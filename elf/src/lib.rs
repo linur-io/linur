@@ -64,7 +64,7 @@ pub struct Elf<'a> {
     phnum: usize,
 }
 
-/// Parse and validate an ELF64 little-endian image (docs/elf.md §2).
+/// Parse and validate an ELF64 little-endian image (docs/kernel/elf.md §2).
 pub fn parse(image: &[u8]) -> Result<Elf<'_>, ElfError> {
     if image.len() < EHDR_SIZE {
         return Err(ElfError::Truncated);
@@ -127,7 +127,7 @@ impl<'a> Elf<'a> {
     }
 
     /// Whether the image names an interpreter (`PT_INTERP`), i.e. it is
-    /// dynamically linked; this kernel does not run such an image (docs/elf.md §1).
+    /// dynamically linked; this kernel does not run such an image (docs/kernel/elf.md §1).
     pub fn has_interpreter(&self) -> bool {
         self.headers().any(|header| u32_at(header, 0) == PT_INTERP)
     }

@@ -5,7 +5,7 @@ use crate::sync::SpinMutex;
 use core::fmt::{self, Debug, Formatter};
 
 /// One byte per frame of board RAM, indexed by `ppn - first`: 0 is free, a
-/// positive value is the owner count (docs/alloc.md §3).
+/// positive value is the owner count (docs/kernel/alloc.md §3).
 const FRAME_MAP_LEN: usize = (MEMORY_END - MEMORY_START) / PAGE_SIZE;
 
 /// The allocatable window and its byte map, under one lock.
@@ -58,7 +58,7 @@ impl FrameMap {
     }
 }
 
-/// The map and the lock that used to live in the C module (docs/alloc.md §4).
+/// The map and the lock that used to live in the C module (docs/kernel/alloc.md §4).
 static FRAME_MAP: SpinMutex<FrameMap> = SpinMutex::new(FrameMap::new());
 
 pub struct FrameTracker {

@@ -9,7 +9,7 @@ use user_lib::{close, dup, dup2, write};
 
 /// Three dups grow the descriptor table past 5 so fd 5 is a nameable newfd.
 /// Then: dup2 onto an open fd, write through it, bad oldfd, oldfd == newfd,
-/// newfd beyond the table, and the grow-by-one rule of docs/reland.md §5.
+/// newfd beyond the table, and the grow-by-one rule of docs/kernel/syscalls.md §5.
 #[unsafe(no_mangle)]
 pub fn main() -> i32 {
     assert!(dup(1) > 0);

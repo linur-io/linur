@@ -1,7 +1,7 @@
 # linur — the block layer and the buffer cache (M2.4)
 
 Status: interface contract for M2.4. Read with `spec/02` (M2.4), `spec/01` §3
-and §5 (F6), `spec/03` §5/§6, `docs/vfs.md` and `docs/perm.md`. M2.4 replaces the
+and §5 (F6), `spec/03` §5/§6, `docs/kernel/vfs.md` and `docs/kernel/perm.md`. M2.4 replaces the
 `virtio-drivers` crate with our own virtio-blk driver, gives the buffer cache the
 shape 0.11 has (hash queues, delayed write), stops the DMA memory from being taken
 from the page allocator, removes the `spin` crate from our own code, and closes
@@ -164,7 +164,7 @@ impl<T> SpinMutex<T> {
 
 ## 8. Directory block reclamation
 
-`docs/vfs.md` §3 records the M2.2 limitation: removing directory entries shrinks
+`docs/kernel/vfs.md` §3 records the M2.2 limitation: removing directory entries shrinks
 the inode's size but keeps the data blocks, so a directory that grows past a block
 boundary and shrinks again leaks a block. M2.4 fixes it:
 
@@ -223,5 +223,5 @@ kernel is identity mapped and QEMU makes the device coherent with it).
 ## 12. Errors
 
 No new errno. A failed device request panics with the status byte; the filesystem
-keeps the errno mapping of `docs/perm.md` §10. A cache miss with every cache
+keeps the errno mapping of `docs/kernel/perm.md` §10. A cache miss with every cache
 pinned panics with the cache count.

@@ -1,7 +1,7 @@
 # linur — the restored lab calls and the stride scheduler (M2.1)
 
 Status: interface contract for M2.1. Read with `spec/02` (M2.1), `spec/01` §4 and
-Appendix A (the reference commits) and `docs/errors.md` (the errno ABI). The port is
+Appendix A (the reference commits) and `docs/kernel/errno.md` (the errno ABI). The port is
 by semantics: no commit is cherry-picked, and the reference diffs target the ch3–ch5
 trees and only say what the features did.
 
@@ -33,7 +33,7 @@ M2.1 continues at 1040.
 
 `dup2` has no riscv64 Linux number (Linux keeps only `dup3` there), so it takes an
 extension number; `spawn`, `trace` and `set_priority` are linur extensions and have
-no Linux counterpart at all. `ENOMEM` (−12) joins the errno set in `docs/errors.md` §6.
+no Linux counterpart at all. `ENOMEM` (−12) joins the errno set in `docs/kernel/errno.md` §6.
 
 ## 3. `brk` — the heap
 

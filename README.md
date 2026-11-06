@@ -55,7 +55,7 @@ exit) after a compile-only check. It writes `verify/report.json`.
 ## Debugging
 
 Panic traces, the crash-surviving serial log, QEMU monitor and gdb recipes:
-[docs/debugging.md](docs/debugging.md).
+[docs/guides/debugging.md](docs/guides/debugging.md).
 
 ## License
 

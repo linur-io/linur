@@ -1,7 +1,7 @@
 # linur — permissions, mounts and device nodes (M2.3)
 
 Status: interface contract for M2.3. Read with `spec/02` (M2.3), `spec/01` §4/§5,
-`docs/vfs.md` (M2.2) and `docs/errors.md`. M2.3 gives the filesystem the metadata
+`docs/kernel/vfs.md` (M2.2) and `docs/kernel/errno.md`. M2.3 gives the filesystem the metadata
 and the checks 0.11 has: mode/uid/gid/umask on disk, the permission predicate,
 `chmod`/`chown`/`umask`/`access`/`mknod`, a mount table holding one
 filesystem, and a `/dev` directory whose nodes are real inodes.
@@ -62,7 +62,7 @@ pub fn permission(inode: &Inode, mask: u8, cred: Cred) -> Result<(), isize>;
 
 ## 3. On-disk format v3 (easy-fs)
 
-§2 of `docs/vfs.md` describes v2; v3 is v2 plus ownership and the file type moved
+§2 of `docs/kernel/vfs.md` describes v2; v3 is v2 plus ownership and the file type moved
 into `mode`. There is no compatibility: every build regenerates `fs.img` and the
 host test recreates its own image.
 
@@ -246,10 +246,10 @@ leading `dirfd` implicit (cwd-relative), as `mkdir` 34 / `unlink` 35 already do:
 * `access` requires `mode` to be within 0o7, else `EINVAL`. A path that does not
   resolve is `EACCES`; `ENOENT` is not returned. 0.11's `sys_access` returns
   `-EACCES` when `namei` fails, and the checklist asks for the same behaviour.
-* `open`'s `mode` and `mkdir`'s `mode` are now used (§6 of `docs/vfs.md` said
+* `open`'s `mode` and `mkdir`'s `mode` are now used (§6 of `docs/kernel/vfs.md` said
   "accepted and ignored until M2.3").
 * `exec` of a directory now returns `EACCES`; `ENOEXEC` is no longer returned (the
-  refinement `docs/vfs.md` §6 promised to this milestone).
+  refinement `docs/kernel/vfs.md` §6 promised to this milestone).
 
 `user/src/lib.rs` gains:
 
@@ -270,7 +270,7 @@ pub fn makedev(major: u32, minor: u32) -> u32;
 
 ## 8. `struct stat`
 
-Fields that change value in M2.3 (`docs/vfs.md` §8 keeps the layout):
+Fields that change value in M2.3 (`docs/kernel/vfs.md` §8 keeps the layout):
 
 | field | value |
 |---|---|

@@ -120,4 +120,4 @@ Five reverted lab implementations live only in the frozen public repo `Fux-i/rCo
 | ch5-lab2 | `2a242b5` | stride scheduling + `setprio` |
 | ch6-lab | `c82eb2d` | `link` / `unlink` / `stat` |
 
-M2.1 restores all five: the semantics are ported to the M1 ABI, and no commit is cherry-picked (`docs/reland.md`).
+M2.1 restores all five: the semantics are ported to the M1 ABI, and no commit is cherry-picked (`docs/kernel/syscalls.md`).

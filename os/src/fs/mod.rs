@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Open files, descriptor slots, the kernel VFS, the mount table and the
-//! permission predicate (docs/vfs.md §4, §5; docs/perm.md §2, §5).
+//! permission predicate (docs/kernel/vfs.md §4, §5; docs/kernel/perm.md §2, §5).
 mod inode;
 mod mount;
 mod perm;

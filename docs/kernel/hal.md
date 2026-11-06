@@ -53,7 +53,7 @@ traits; they are not parallel implementations kept for the test's sake.
 * Exit-code mapping: `0` is success, non-zero is failure. The riscv64 test device
   encodes the code itself; `isa-debug-exit` has no code channel, so the x86_64
   implementation collapses failure to one value and reports success as host status
-  33 (`docs/x86_64-boot.md` §5).
+  33 (`docs/kernel/x86-boot.md` §5).
 * Neither trait allocates, locks or panics. Neither trait needs interrupts enabled.
 
 ## 4. Deliberately not in this crate yet

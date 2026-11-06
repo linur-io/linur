@@ -23,7 +23,7 @@ const PHDR: usize = 56;
 /// one of them is refused before it is mapped.
 const VADDR: usize = 0x1_0000;
 /// The kernel's ceiling `TRAP_CONTEXT_BASE - PAGE_SIZE - USER_STACK_SIZE`
-/// (docs/elf.md §3), with the kernel's 4 KiB page and 8 KiB user stack.
+/// (docs/kernel/elf.md §3), with the kernel's 4 KiB page and 8 KiB user stack.
 const IMAGE_LIMIT: usize = usize::MAX - 3 * 4096 + 1 - 8192;
 
 /// Counts expectations; a failed one prints which case broke, and the exit code
@@ -98,7 +98,7 @@ fn image(payload: usize) -> Vec<u8> {
     elf
 }
 
-/// The defective images and the field each one breaks (docs/elf.md §6).
+/// The defective images and the field each one breaks (docs/kernel/elf.md §6).
 fn bad_images() -> Vec<(&'static str, Vec<u8>)> {
     let mut cases = Vec::new();
     let mut elf;

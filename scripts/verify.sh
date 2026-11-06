@@ -71,7 +71,7 @@ if [ "$mode" = suite ]; then
     fi
 fi
 
-# M1.5 x86_64 boot path (docs/x86_64-boot.md): compile-only check, image build,
+# M1.5 x86_64 boot path (docs/kernel/x86-boot.md): compile-only check, image build,
 # then boot. A pass is raw QEMU status 33 plus both serial markers. --negative
 # exercises the riscv64 bad boot only, so the x86 phases report skipped there.
 x86_check=skipped

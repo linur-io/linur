@@ -87,7 +87,7 @@ Every row is reachable from user space and used to kill the kernel.
 Resource exhaustion is a policy question, and no argument-validation rule decides
 it; the owners are elsewhere: frame allocation and kernel-heap exhaustion → M4.4.
 A full disk is still a panic — the data bitmap's allocation unwraps
-(`docs/block.md` §12) — and is unassigned after M2.4; the 32-bit file-size ceiling
+(`docs/kernel/block.md` §12) — and is unassigned after M2.4; the 32-bit file-size ceiling
 is unreachable with the current on-disk format (≈8.1 MiB per file). A trap taken in
 S-mode is a kernel bug and must stay a panic.
 
@@ -119,14 +119,14 @@ table is per architecture — `os/src/syscall/table.rs` holds the riscv64 table
 | −1 | `EPERM` | `chmod` unless the caller is root or the owner; `chown` and `mknod` unless root |
 | −2 | `ENOENT` | `open`/`exec`: no such file; `open("")`; a `#!` interpreter that does not exist |
 | −3 | `ESRCH` | `kill`/`waittid`: no such process or thread |
-| −6 | `ENXIO` | `open` of a character or block device node, or of a FIFO inode: no device table until M3.1, no pipe file until M6.2 (`docs/perm.md` §5/§9) |
+| −6 | `ENXIO` | `open` of a character or block device node, or of a FIFO inode: no device table until M3.1, no pipe file until M6.2 (`docs/kernel/perm.md` §5/§9) |
 | −7 | `E2BIG` | `exec`: the `argv` and `envp` pointers and bytes do not fit the user stack |
-| −8 | `ENOEXEC` | `exec`: an image the `elf` parser refuses (`ElfError`), a wrong machine or non-`ET_EXEC` image, no loadable segment, out-of-range or overlapping segments, an empty `#!` interpreter, or a `#!` chain deeper than 4 (`docs/elf.md` §5/§6) |
+| −8 | `ENOEXEC` | `exec`: an image the `elf` parser refuses (`ElfError`), a wrong machine or non-`ET_EXEC` image, no loadable segment, out-of-range or overlapping segments, an empty `#!` interpreter, or a `#!` chain deeper than 4 (`docs/kernel/elf.md` §5/§6) |
 | −9 | `EBADF` | `read`/`write`/`close`/`dup`: bad descriptor |
 | −10 | `ECHILD` | `waitpid`: no such child |
 | −11 | `EAGAIN` | `waitpid`/`waittid`: child or thread has not exited |
 | −12 | `ENOMEM` | `brk`: request below the heap bottom or overlapping a mapping |
-| −13 | `EACCES` | the permission predicate of `docs/perm.md` §6: denied search, read, write or execute; `access` of a path that does not resolve; `exec`/`spawn` of a non-regular file, or of a `#!` interpreter that is not one |
+| −13 | `EACCES` | the permission predicate of `docs/kernel/perm.md` §6: denied search, read, write or execute; `access` of a path that does not resolve; `exec`/`spawn` of a non-regular file, or of a `#!` interpreter that is not one |
 | −14 | `EFAULT` | the pointer range is not accessible (see §2) |
 | −17 | `EEXIST` | `open` with `O_CREAT` and `O_EXCL` on an existing path; `mkdir`; `link` on an existing name |
 | −20 | `ENOTDIR` | a path component, or a trailing `/`, that is not a directory (every path-taking call); `open` with `O_DIRECTORY` on a non-directory; `getdents64` on a non-directory; `unlink` with `AT_REMOVEDIR` on a non-directory |
@@ -143,7 +143,7 @@ table is per architecture — `os/src/syscall/table.rs` holds the riscv64 table
 the `EPERM` rows and every `EACCES` from the permission predicate stay dormant; the
 only observable refusals are `exec`/`spawn` of a non-regular file and `access` of
 a path that does not resolve. `ENXIO` needs a
-device node to open, and every image has `/dev` since M2.3 (`docs/perm.md` §9).
+device node to open, and every image has `/dev` since M2.3 (`docs/kernel/perm.md` §9).
 
 **`waittid` takes a status pointer**, like `waitpid`: `waittid(tid, int *status)`
 returns the tid. An exit code is therefore never the syscall result, so a

@@ -2,7 +2,7 @@
 use hal::Exit;
 
 pub const CLOCK_FREQ: usize = 12500000;
-/// Start of the board's RAM (the frame map is sized from here, docs/alloc.md §4).
+/// Start of the board's RAM (the frame map is sized from here, docs/kernel/alloc.md §4).
 pub const MEMORY_START: usize = 0x8000_0000;
 pub const MEMORY_END: usize = 0x8800_0000;
 
@@ -11,7 +11,7 @@ pub const MMIO: &[(usize, usize)] = &[
     (0x1000_1000, 0x00_1000), // Virtio Block in virt machine
 ];
 
-/// The virtio-MMIO slot that carries the block drive (docs/block.md §2).
+/// The virtio-MMIO slot that carries the block drive (docs/kernel/block.md §2).
 pub const VIRTIO0: usize = 0x1000_1000;
 
 pub type BlockDeviceImpl = crate::drivers::block::VirtIOBlock;

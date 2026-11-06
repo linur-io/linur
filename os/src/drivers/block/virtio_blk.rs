@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The own virtio-blk driver over the legacy virtio-MMIO interface
-//! (docs/block.md §2-§4).
+//! (docs/kernel/block.md §2-§4).
 
 use super::BlockDevice;
 use crate::board::VIRTIO0;
@@ -42,7 +42,7 @@ const REQ_IN: u32 = 0;
 /// Request type: write the data buffer to the disk.
 const REQ_OUT: u32 = 1;
 
-// Legacy virtio-MMIO register offsets (docs/block.md §2).
+// Legacy virtio-MMIO register offsets (docs/kernel/block.md §2).
 const REG_MAGIC: usize = 0x000;
 const REG_VERSION: usize = 0x004;
 const REG_DEVICE_ID: usize = 0x008;
@@ -191,7 +191,7 @@ impl RequestHeader {
 /// Bytes between the available ring and the `QueueAlign` boundary.
 const RING_PAD: usize = QUEUE_ALIGN - size_of::<Descriptor>() * QUEUE_SIZE - size_of::<AvailRing>();
 
-/// The memory the device DMAs into (docs/block.md §4): the descriptor table and
+/// The memory the device DMAs into (docs/kernel/block.md §4): the descriptor table and
 /// the available ring in the first page, the used ring on the next page boundary
 /// (the legacy `QueueAlign`), the request control block after it.
 #[repr(C, align(4096))]
@@ -210,7 +210,7 @@ const _: () = assert!(offset_of!(DmaArea, used) == QUEUE_ALIGN);
 const _: () = assert!(size_of::<DmaArea>() <= 2 * QUEUE_ALIGN);
 
 /// The one DMA area: a fixed part of the kernel image, so there is nothing to
-/// allocate and nothing to leak (docs/block.md §4).
+/// allocate and nothing to leak (docs/kernel/block.md §4).
 static mut DMA: DmaArea = DmaArea {
     desc: [Descriptor::ZERO; QUEUE_SIZE],
     avail: AvailRing::ZERO,
@@ -226,7 +226,7 @@ fn dma_area() -> &'static mut DmaArea {
 }
 
 /// The request queue: the descriptor free list and both ring cursors
-/// (docs/block.md §3).
+/// (docs/kernel/block.md §3).
 struct RequestQueue {
     /// Head of the descriptor free list.
     free_head: u16,
@@ -296,7 +296,7 @@ struct Device {
 
 impl Device {
     /// Probe the MMIO slot and initialise the device and its queue 0
-    /// (docs/block.md §2).
+    /// (docs/kernel/block.md §2).
     fn new() -> Self {
         if reg_read(REG_MAGIC) != MAGIC_VALUE
             || reg_read(REG_VERSION) != 1
@@ -346,7 +346,7 @@ impl Device {
     }
 }
 
-/// The own virtio-blk driver (docs/block.md §2).
+/// The own virtio-blk driver (docs/kernel/block.md §2).
 pub struct VirtIOBlock {
     inner: SpinMutex<Device>,
 }
@@ -360,7 +360,7 @@ impl VirtIOBlock {
     }
 
     /// Submit one request for `len` bytes at `addr` and wait for it
-    /// (docs/block.md §3).
+    /// (docs/kernel/block.md §3).
     fn transfer(&self, block_id: usize, addr: usize, len: usize, write: bool) {
         assert_eq!(len, BLOCK_SIZE, "a request moves one block");
         // one descriptor must not cross a page, so the buffer is block aligned

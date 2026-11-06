@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Credentials and the permission predicate (docs/perm.md §2, §6).
+//! Credentials and the permission predicate (docs/kernel/perm.md §2, §6).
 
 use super::Inode;
 use crate::errno::EACCES;

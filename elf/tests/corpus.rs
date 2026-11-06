@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Host corpus for the ELF64 parser: docs/elf.md §7.
+//! Host corpus for the ELF64 parser: docs/kernel/elf.md §7.
 
 use elf::{ElfError, parse};
 
@@ -298,7 +298,7 @@ fn vaddr_overflow_is_refused() {
 #[test]
 fn interpreter_is_reported() {
     // A dynamically linked image parses: the parser reports the interpreter and
-    // the kernel is the one that refuses to run it (docs/elf.md §1).
+    // the kernel is the one that refuses to run it (docs/kernel/elf.md §1).
     let payload = payload_offset(2);
     let image = image(
         &[

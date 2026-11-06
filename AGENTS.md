@@ -6,8 +6,8 @@
 
 The kernel crate lives in `os/`; user programs and the user library live in `user/`.
 Two leaf modules live in their own repositories, mounted as submodules: the C heap
-allocator at `alloc/` (`docs/alloc.md`) and the filesystem crate at `fs/`
-(`docs/fs.md`). A fresh clone needs `git submodule update --init`.
+allocator at `alloc/` (`docs/kernel/alloc.md`) and the filesystem crate at `fs/`
+(`docs/kernel/fs.md`). A fresh clone needs `git submodule update --init`.
 
 - `os/src/main.rs` is the kernel entry after `entry.asm`.
 - `os/src/trap/`, `os/src/task/`, `os/src/syscall/`, `os/src/mm/`, and `os/src/sync/` hold the main kernel subsystems.

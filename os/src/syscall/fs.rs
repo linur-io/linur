@@ -147,7 +147,7 @@ pub fn sys_dup(fd: usize) -> isize {
     new_fd as isize
 }
 
-/// Make `newfd` refer to the open file of `oldfd` (docs/reland.md §5).
+/// Make `newfd` refer to the open file of `oldfd` (docs/kernel/syscalls.md §5).
 pub fn sys_dup2(oldfd: usize, newfd: usize) -> isize {
     let process = current_process();
     let mut inner = process.inner_exclusive_access();
@@ -390,7 +390,7 @@ pub fn sys_fstat(fd: usize, buf: *mut u8) -> isize {
 }
 
 /// Change a file's permission bits; the owner or the superuser may, and the
-/// type is kept (docs/perm.md §7).
+/// type is kept (docs/kernel/perm.md §7).
 pub fn sys_chmod(path: *const u8, mode: u32) -> isize {
     let path = match translated_str(current_user_token(), path) {
         Ok(path) => path,
@@ -411,7 +411,7 @@ pub fn sys_chmod(path: *const u8, mode: u32) -> isize {
 }
 
 /// Change a file's owner and group; only the superuser may, as in 0.11. A
-/// `u32::MAX` half is left unchanged, as Linux does (docs/perm.md §7).
+/// `u32::MAX` half is left unchanged, as Linux does (docs/kernel/perm.md §7).
 pub fn sys_chown(path: *const u8, uid: u32, gid: u32) -> isize {
     let path = match translated_str(current_user_token(), path) {
         Ok(path) => path,
@@ -443,7 +443,7 @@ pub fn sys_umask(mask: u32) -> isize {
 }
 
 /// Check whether the caller may access `path` in `mode`; a path that does not
-/// resolve is `EACCES`, which is what 0.11 answers (docs/perm.md §7).
+/// resolve is `EACCES`, which is what 0.11 answers (docs/kernel/perm.md §7).
 pub fn sys_access(path: *const u8, mode: u32) -> isize {
     if mode & !0o7 != 0 {
         return EINVAL;
@@ -468,10 +468,10 @@ pub fn sys_access(path: *const u8, mode: u32) -> isize {
 }
 
 /// Create a special file; the permission bits are masked by umask and the owner
-/// is the caller (docs/perm.md §7).
+/// is the caller (docs/kernel/perm.md §7).
 pub fn sys_mknod(path: *const u8, mode: u32, dev: u32) -> isize {
     let cred = Cred::current();
-    // 0.11 lets only the superuser make a node (docs/perm.md §6)
+    // 0.11 lets only the superuser make a node (docs/kernel/perm.md §6)
     if cred.uid != 0 {
         return EPERM;
     }

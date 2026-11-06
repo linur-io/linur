@@ -1,7 +1,7 @@
 # linur — our ELF loader (M2.5)
 
 Status: interface contract for M2.5. Read with `spec/02` (M2.5), `spec/01` §3/§5
-(F2), `spec/03` §3/§8/§9, `docs/vfs.md` (exec) and `docs/perm.md` (the EACCES rule
+(F2), `spec/03` §3/§8/§9, `docs/kernel/vfs.md` (exec) and `docs/kernel/perm.md` (the EACCES rule
 for a non-regular image). M2.5 replaces `xmas-elf` with our own parser, adds
 `#!` scripts and `envp`, and makes every malformed image fail with `ENOEXEC`.
 
@@ -63,7 +63,7 @@ pub struct Segment<'a> {
 
 pub struct Elf<'a> { /* private */ }
 
-/// Parse and validate an ELF64 little-endian image (docs/elf.md §2).
+/// Parse and validate an ELF64 little-endian image (docs/kernel/elf.md §2).
 pub fn parse(data: &[u8]) -> Result<Elf<'_>, ElfError>;
 
 impl<'a> Elf<'a> {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Kernel VFS objects, the path walker, open and the metadata (docs/vfs.md §4,
-//! §7; docs/perm.md §5, §6).
+//! Kernel VFS objects, the path walker, open and the metadata (docs/kernel/vfs.md §4,
+//! §7; docs/kernel/perm.md §5, §6).
 
 use super::OSInode;
 use super::mount;
@@ -13,7 +13,7 @@ use alloc::vec::Vec;
 use bitflags::*;
 use easy_fs::VfsError;
 
-/// Longest single path component, one easy-fs directory entry (docs/vfs.md §2).
+/// Longest single path component, one easy-fs directory entry (docs/kernel/vfs.md §2).
 const NAME_MAX: usize = 27;
 /// Longest whole path.
 const PATH_MAX: usize = 4096;
@@ -21,7 +21,7 @@ const PATH_MAX: usize = 4096;
 const O_ACCMODE: u32 = 0o3;
 
 bitflags! {
-    /// The Linux `open(2)` flags (docs/vfs.md §7).
+    /// The Linux `open(2)` flags (docs/kernel/vfs.md §7).
     pub struct OpenFlags: u32 {
         /// Open for reading only.
         const RDONLY = 0;
@@ -68,7 +68,7 @@ impl Dentry {
     }
 
     /// The final path component that named this binding.
-    // Contract API (docs/vfs.md §4); no caller needs it yet.
+    // Contract API (docs/kernel/vfs.md §4); no caller needs it yet.
     #[allow(dead_code)]
     pub fn name(&self) -> &str {
         &self.name
@@ -219,7 +219,7 @@ impl Inode {
     }
 }
 
-/// Map an easy-fs refusal to the kernel errno (docs/vfs.md §11).
+/// Map an easy-fs refusal to the kernel errno (docs/kernel/vfs.md §11).
 fn to_errno(err: VfsError) -> isize {
     match err {
         VfsError::NotFound => ENOENT,
@@ -291,7 +291,7 @@ pub fn lookup_parent(
 /// Open `path` with Linux flags; the returned file keeps its own offset.
 ///
 /// `mode` is the permission word a file created by `O_CREAT` gets, already
-/// masked by the caller's umask (docs/perm.md §7).
+/// masked by the caller's umask (docs/kernel/perm.md §7).
 pub fn open(
     cwd: &Arc<Dentry>,
     path: &str,
@@ -413,7 +413,7 @@ pub fn read_all(inode: &Arc<Inode>) -> Vec<u8> {
     data
 }
 
-/// The Linux riscv64 `struct stat` of an inode (docs/perm.md §8).
+/// The Linux riscv64 `struct stat` of an inode (docs/kernel/perm.md §8).
 pub fn stat(inode: &Arc<Inode>) -> Stat {
     let size = inode.size();
     Stat {

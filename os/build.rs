@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Compile the `linur-io/alloc` C heap for the kernel's target and link the
-//! object (docs/alloc.md §5). The compiler logic is shared with `user/build.rs`.
+//! object (docs/kernel/alloc.md §5). The compiler logic is shared with `user/build.rs`.
 
 include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../scripts/cc.rs"));
 

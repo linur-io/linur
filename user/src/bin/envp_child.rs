@@ -10,7 +10,7 @@ use user_lib::environ;
 const NAME: &str = "envp_child";
 
 /// Check the environment `elf_test` gave this process: `argv[1]` names the case,
-/// and the exit code is 0 only when `environ()` matches it (docs/elf.md §7).
+/// and the exit code is 0 only when `environ()` matches it (docs/kernel/elf.md §7).
 #[unsafe(no_mangle)]
 pub fn main(_argc: usize, argv: &[&str]) -> i32 {
     let want: &[&str] = match argv[1] {

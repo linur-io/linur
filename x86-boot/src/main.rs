@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The x86_64 boot path: 16550 console, isa-debug-exit, and the marker
-//! sequence from `docs/x86_64-boot.md` section 4.
+//! sequence from `docs/kernel/x86-boot.md` section 4.
 #![no_std]
 #![no_main]
 

@@ -3,7 +3,7 @@ use crate::config::KERNEL_HEAP_SIZE;
 use core::alloc::{GlobalAlloc, Layout};
 use core::ptr::addr_of_mut;
 
-// The C heap's ABI (alloc/include/lr_alloc.h, docs/alloc.md §2).
+// The C heap's ABI (alloc/include/lr_alloc.h, docs/kernel/alloc.md §2).
 unsafe extern "C" {
     fn lr_init(start: *mut u8, size: usize);
     fn lr_alloc(size: usize, align: usize) -> *mut u8;

@@ -68,7 +68,7 @@ const SYSCALL_DUP2: usize = 1043;
 /// Run one syscall: number from a7, up to six arguments from a0-a5.
 ///
 /// Every call is counted here, before dispatch, so `trace` counts the call
-/// asking the question and unknown ids are counted too (docs/reland.md §6).
+/// asking the question and unknown ids are counted too (docs/kernel/syscalls.md §6).
 pub fn dispatch(syscall_id: usize, args: [usize; 6]) -> isize {
     crate::task::record_syscall(syscall_id);
     match syscall_id {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #![no_std]
 
-// Syscall numbers the trace test asserts on (docs/reland.md §2).
+// Syscall numbers the trace test asserts on (docs/kernel/syscalls.md §2).
 pub const SYSCALL_WRITE: usize = 64;
 pub const SYSCALL_EXIT: usize = 93;
 pub const SYSCALL_YIELD: usize = 124;
@@ -45,10 +45,10 @@ const USER_HEAP_SIZE: usize = 32768;
 
 static mut HEAP_SPACE: [u8; USER_HEAP_SIZE] = [0; USER_HEAP_SIZE];
 
-/// The environment the kernel handed this process (docs/elf.md §4).
+/// The environment the kernel handed this process (docs/kernel/elf.md §4).
 static mut ENVIRON: &[&str] = &[];
 
-// The C heap's ABI (alloc/include/lr_alloc.h, docs/alloc.md §2).
+// The C heap's ABI (alloc/include/lr_alloc.h, docs/kernel/alloc.md §2).
 unsafe extern "C" {
     fn lr_init(start: *mut u8, size: usize);
     fn lr_alloc(size: usize, align: usize) -> *mut u8;
@@ -92,7 +92,7 @@ pub extern "C" fn _start(argc: usize, argv: usize, envp: usize) -> ! {
 }
 
 /// Read a NUL-terminated vector of strings from the stack; `count` bounds argv,
-/// `None` reads until the NUL pointer for envp (docs/elf.md §4).
+/// `None` reads until the NUL pointer for envp (docs/kernel/elf.md §4).
 unsafe fn strings(mut ptr: usize, count: Option<usize>) -> Vec<&'static str> {
     let mut strings = Vec::new();
     while count.is_none_or(|count| strings.len() < count) && ptr != 0 {
@@ -165,7 +165,7 @@ pub const S_IFBLK: u32 = 0o060000;
 /// `st_mode`: FIFO (pipe).
 pub const S_IFIFO: u32 = 0o010000;
 
-/// Encode a device number as `(major << 8) | minor` (docs/perm.md §3).
+/// Encode a device number as `(major << 8) | minor` (docs/kernel/perm.md §3).
 pub fn makedev(major: u32, minor: u32) -> u32 {
     (major << 8) | minor
 }
@@ -175,7 +175,7 @@ pub const DT_DIR: u8 = 4;
 /// `d_type`: regular file.
 pub const DT_REG: u8 = 8;
 
-/// The Linux riscv64 `struct stat` (docs/vfs.md §8), field for field.
+/// The Linux riscv64 `struct stat` (docs/kernel/vfs.md §8), field for field.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 pub struct Stat {

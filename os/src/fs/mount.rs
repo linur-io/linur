@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The mount table (docs/perm.md §5).
+//! The mount table (docs/kernel/perm.md §5).
 
 use super::{Dentry, Inode};
 use crate::drivers::BLOCK_DEVICE;

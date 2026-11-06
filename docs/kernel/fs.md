@@ -1,8 +1,8 @@
 # linur — the filesystem module and its repository (M2.7)
 
 Status: interface contract for M2.7. Read with `spec/02` (M2.7), `spec/01` §3,
-`docs/vfs.md` §2–§3 (the on-disk format and the crate's API), `docs/block.md` §6–§7
-(the cache and its lock), and `docs/alloc.md` §6 (the submodule pattern this step
+`docs/kernel/vfs.md` §2–§3 (the on-disk format and the crate's API), `docs/kernel/block.md` §6–§7
+(the cache and its lock), and `docs/kernel/alloc.md` §6 (the submodule pattern this step
 reuses). M2.7 is structural: the kernel's filesystem crate moves out to
 `linur-io/fs`, is consumed as a submodule at `fs/`, and takes its host tests with it.
 

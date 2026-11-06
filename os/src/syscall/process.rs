@@ -56,7 +56,7 @@ const SHEBANG_LIMIT: usize = 4;
 const SHEBANG_LINE_MAX: usize = 128;
 
 /// Copy a NULL-terminated vector of user strings, charging the user stack budget
-/// (docs/elf.md §4).
+/// (docs/kernel/elf.md §4).
 fn copy_strings(
     token: usize,
     mut ptr: *const usize,
@@ -81,7 +81,7 @@ fn copy_strings(
 }
 
 /// The interpreter and its optional argument of a `#!` image, or `None` when the
-/// image is not a script (docs/elf.md §5).
+/// image is not a script (docs/kernel/elf.md §5).
 fn shebang(image: &[u8]) -> Result<Option<(String, Option<String>)>, isize> {
     if !image.starts_with(b"#!") {
         return Ok(None);
@@ -107,7 +107,7 @@ fn shebang(image: &[u8]) -> Result<Option<(String, Option<String>)>, isize> {
 }
 
 /// Resolve the image to run and the argv it gets, following `#!` lines
-/// (docs/elf.md §5).
+/// (docs/kernel/elf.md §5).
 fn exec_image(
     cwd: &Arc<Dentry>,
     cred: Cred,
@@ -118,7 +118,7 @@ fn exec_image(
         let dentry = lookup(cwd, &path, cred)?;
         let inode = dentry.inode();
         // 0.11 answers EACCES for an image that is not a regular file; a real image
-        // also has to grant execute permission (docs/perm.md §6).
+        // also has to grant execute permission (docs/kernel/perm.md §6).
         if !inode.is_file() {
             return Err(EACCES);
         }
@@ -148,7 +148,7 @@ pub fn sys_exec(path: *const u8, args: *const usize, envp: *const usize) -> isiz
         Ok(path) => path,
         Err(e) => return e,
     };
-    // `argv` and `envp` share the user stack budget (docs/elf.md §4).
+    // `argv` and `envp` share the user stack budget (docs/kernel/elf.md §4).
     let mut budget = 2 * size_of::<usize>();
     let args_vec = match copy_strings(token, args, &mut budget) {
         Ok(args) => args,
