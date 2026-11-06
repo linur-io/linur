@@ -223,18 +223,9 @@ whose `suser()` is always true; the deny path becomes observable when M6.1 adds
 the credential calls. The suite therefore proves the metadata (mode, owner,
 umask, rdev, device) and the root bypass; the denial path is not exercised.
 
-## 7. Syscall table and user ABI
+## 7. The new calls and the user ABI
 
-New entries; numbers follow the M2.2 convention of the `*at` number with the
-leading `dirfd` implicit (cwd-relative), as `mkdir` 34 / `unlink` 35 already do:
-
-| number | call | arguments | success | errors |
-|---|---|---|---|---|
-| 33 | `mknod` | `path`, `mode`, `dev` | 0 | `EEXIST`, `ENOENT`, `ENOTDIR`, `EINVAL`, `EPERM`, `EACCES`, `ENAMETOOLONG`, `EFAULT` |
-| 48 | `access` | `path`, `mode` | 0 | `EACCES`, `EINVAL`, `ENAMETOOLONG`, `EFAULT` |
-| 53 | `chmod` | `path`, `mode` | 0 | `ENOENT`, `ENOTDIR`, `EPERM`, `ENAMETOOLONG`, `EFAULT` |
-| 54 | `chown` | `path`, `uid`, `gid` | 0 | `ENOENT`, `ENOTDIR`, `EPERM`, `ENAMETOOLONG`, `EFAULT` |
-| 166 | `umask` | `mask` | the previous mask | — |
+Numbers, arguments and per-call error sets are in `docs/kernel/syscall.md` §2.
 
 * `mknod` accepts `S_IFREG`, `S_IFCHR`, `S_IFBLK` and `S_IFIFO`; any other type,
   including `S_IFDIR` and a bare permission word, is `EINVAL`. The permission

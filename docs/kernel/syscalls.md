@@ -1,7 +1,8 @@
 # linur — the restored lab calls and the stride scheduler (M2.1)
 
 Status: interface contract for M2.1. Read with `spec/02` (M2.1), `spec/01` §4 and
-Appendix A (the reference commits) and `docs/kernel/errno.md` (the errno ABI). The port is
+Appendix A (the reference commits), `docs/kernel/syscall.md` (the numbers) and
+`docs/kernel/errno.md` (the errno values). The port is
 by semantics: no commit is cherry-picked, and the reference diffs target the ch3–ch5
 trees and only say what the features did.
 
@@ -15,25 +16,12 @@ Out: `stat`/`fstat`/`link`/`unlink`/`lseek` (M2.2, on the VFS), COW and demand
 paging (M4.1/M4.2), real `mmap` semantics with fd/offset/shared pages (M4.3), and the
 explicit OOM policy (M4.4).
 
-## 2. New syscall numbers
+## 2. Syscall numbers
 
-Numbers keep the M1 ABI: Linux riscv64 numbers where the call exists there, and the
-1000+ extension family otherwise (`spec/01` §4). The thread/sync set is 1000–1032;
-M2.1 continues at 1040.
-
-| number | call | arguments | success | errors |
-|---|---|---|---|---|
-| 214 | `brk` | `addr` | the new break | `ENOMEM` |
-| 215 | `munmap` | `start`, `len` | 0 | `EINVAL` |
-| 222 | `mmap` | `start`, `len`, `prot` | 0 | `EINVAL` |
-| 1040 | `spawn` | `path` | the child pid | `ENOENT`, `ENAMETOOLONG`, `ENOEXEC` |
-| 1041 | `trace` | `request`, `id`, `data` | request-dependent (§6) | `EINVAL`, `EFAULT` |
-| 1042 | `set_priority` | `priority` | the priority | `EINVAL` |
-| 1043 | `dup2` | `oldfd`, `newfd` | the new descriptor | `EBADF` |
-
-`dup2` has no riscv64 Linux number (Linux keeps only `dup3` there), so it takes an
-extension number; `spawn`, `trace` and `set_priority` are linur extensions and have
-no Linux counterpart at all. `ENOMEM` (−12) joins the errno set in `docs/kernel/errno.md` §6.
+The restored calls take Linux riscv64 numbers where one exists and extension
+numbers otherwise; the table with arguments and per-call error sets is in
+`docs/kernel/syscall.md` §2. `dup2` is an extension because riscv64 Linux keeps
+only `dup3`; `spawn`, `trace` and `set_priority` have no Linux counterpart at all.
 
 ## 3. `brk` — the heap
 

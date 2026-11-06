@@ -243,38 +243,21 @@ pub trait File: Send + Sync {
 * `exec` closes the descriptors whose `cloexec` is set, after the new image has
   been installed; a failed exec changes nothing.
 
-## 6. Syscall table (riscv64 numbers, extensions 1040+)
+## 6. The calls and their semantics
 
-| number | call | arguments | success | errors |
-|---|---|---|---|---|
-| 17 | `getcwd` | `buf`, `size` | bytes written including the NUL | `ERANGE`, `EFAULT` |
-| 34 | `mkdir` | `path`, `mode` | 0 | `EEXIST`, `ENOENT`, `ENOTDIR`, `ENAMETOOLONG`, `EFAULT` |
-| 35 | `unlink` | `path`, `flags` | 0 | `ENOENT`, `ENOTDIR`, `EISDIR`, `ENOTEMPTY`, `EINVAL`, `EFAULT` |
-| 37 | `link` | `oldpath`, `newpath` | 0 | `ENOENT`, `EEXIST`, `ENOTDIR`, `EISDIR`, `ENAMETOOLONG`, `EFAULT` |
-| 38 | `rename` | `oldpath`, `newpath` | 0 | `ENOENT`, `EEXIST`, `ENOTDIR`, `EISDIR`, `ENOTEMPTY`, `EINVAL`, `EFAULT` |
-| 49 | `chdir` | `path` | 0 | `ENOENT`, `ENOTDIR`, `ENAMETOOLONG`, `EFAULT` |
-| 56 | `open` | `path`, `flags`, `mode` | fd | `ENOENT`, `EEXIST`, `ENOTDIR`, `EISDIR`, `EINVAL`, `ENAMETOOLONG`, `EFAULT` |
-| 61 | `getdents64` | `fd`, `buf`, `len` | bytes written | `EBADF`, `ENOTDIR`, `EFAULT` |
-| 62 | `lseek` | `fd`, `offset`, `whence` | new offset | `EBADF`, `ESPIPE`, `EINVAL` |
-| 79 | `stat` | `path`, `buf` | 0 | `ENOENT`, `ENOTDIR`, `ENAMETOOLONG`, `EFAULT` |
-| 80 | `fstat` | `fd`, `buf` | 0 | `EBADF`, `EFAULT` |
+Numbers, arguments and per-call error sets are in `docs/kernel/syscall.md` §2.
 
 `unlinkat`'s flags are `AT_REMOVEDIR` = 0x200 (Linux); `rmdir(path)` is
-`unlink(path, AT_REMOVEDIR)` at the libc layer. `creat(path, mode)` is the libc
-wrapper `open(path, O_CREAT|O_WRONLY|O_TRUNC, mode)`; there is no separate
-syscall number (Linux removed it). `open`'s `mode` is the permission bits a
-file created with `O_CREAT` gets, masked by umask (M2.3). The five fs calls M2.3
-adds (`mknod` 33, `access` 48, `chmod` 53, `chown` 54, `umask` 166) are listed
-with their errors in `docs/kernel/perm.md` §7; device dispatch is M3.1. Since M2.3 every
-path-taking call in the table can also return `EACCES`, and `open` of a special
-file returns `ENXIO` (`docs/kernel/perm.md` §6).
+`unlink(path, AT_REMOVEDIR)` at the libc layer. `open`'s `mode` is the permission
+bits a file created with `O_CREAT` gets, masked by umask (M2.3). Device dispatch
+is M3.1. Since M2.3 every path-taking call can also return `EACCES`, and `open`
+of a special file returns `ENXIO` (`docs/kernel/perm.md` §6).
 
-The `dirfd`/`AT_FDCWD` arguments of the Linux calls these numbers belong to are
-implicit: `path` is resolved against the process cwd, exactly like `chdir`.
-`exec` and `spawn` resolve their path through the same walker (cwd-relative).
-`exec`/`spawn` of a non-regular file is `EACCES` since M2.3, as Linux does
-(`docs/kernel/perm.md` §6). `envp`, `#!` scripts and the loader itself are specified in
-`docs/kernel/elf.md` §4/§5; the two-argument `exec` wrapper passes `envp = NULL`.
+`exec` and `spawn` resolve their path through the same walker as `open`, relative
+to the process cwd. `exec`/`spawn` of a non-regular file is `EACCES` since M2.3, as
+Linux does (`docs/kernel/perm.md` §6). `envp`, `#!` scripts and the loader itself are
+specified in `docs/kernel/elf.md` §4/§5; the two-argument `exec` wrapper passes
+`envp = NULL`.
 
 ## 7. Linux open flags and open semantics
 

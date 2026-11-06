@@ -110,7 +110,7 @@ Every row must end as exactly one of:
 
 ## 8. Syscall coverage
 
-0.11 defines **72 entries, numbered 0–71**, of which **13 are `-ENOSYS` stubs** (17, 26, 31, 32, 35, 38, 44, 51, 52, 53, 56, 58, 62). linur returns `ENOSYS` for unimplemented ids, which matches the stubs; the 59 implemented calls are tracked below. Since M1.3b the ABI is Linux-shaped: up to six arguments, `-errno` on failure (the table is in `docs/kernel/errno.md` §6), and a per-architecture number→handler table.
+0.11 defines **72 entries, numbered 0–71**, of which **13 are `-ENOSYS` stubs** (17, 26, 31, 32, 35, 38, 44, 51, 52, 53, 56, 58, 62). linur returns `ENOSYS` for unimplemented ids, which matches the stubs; the 59 implemented calls are tracked below. Since M1.3b the ABI is Linux-shaped: up to six arguments, `-errno` on failure (the convention and the number table are in `docs/kernel/syscall.md` §1–§2, the errno values in `docs/kernel/errno.md` §6), and a per-architecture number→handler table.
 
 | # | syscall | linur status |
 |---|---|---|

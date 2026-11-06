@@ -9,13 +9,8 @@ can panic the kernel with a bad argument.
 
 * A user pointer is validated before the kernel dereferences it. An invalid
   argument produces a negative error return; nothing panics.
-* M1.3a introduced three error numbers (M1.3b added the rest, §6):
-
-| name | value | returned when |
-|---|---|---|
-| `ENOSYS` | −38 | the syscall id is unknown |
-| `EINVAL` | −22 | known call, invalid argument: unknown `open` flag bits, invalid sync-object id, malformed executable, `argv` larger than the user stack, `fork`/`exec` from a multithreaded process |
-| `EFAULT` | −14 | the pointer range is not mapped, not user-accessible, or not writable where the kernel writes |
+* M1.3a introduced `ENOSYS`, `EINVAL` and `EFAULT` (M1.3b added the rest; the
+  values are in §6).
 
 * M1.3a kept the `-1` / `-2` sentinels (`waitpid` −1 no such child, −2 not
   exited yet; `waittid`; `open`; `kill`; `-0xdead` deadlock). M1.3b replaced
@@ -102,17 +97,11 @@ from a thread) and the no-panic cases (`waittid` out of range, over-long file
 name, releasing an unheld mutex or semaphore). Each case prints
 `syscall_errors: ok <name>` or `FAIL`; the tally is the program's exit code.
 
-## 6. M1.3b — the errno ABI, six arguments, per-arch tables
+## 6. The errno values
 
-The kernel boundary is Linux's convention: a call returns a non-negative result
-on success and `-errno` on failure. The `-1`/`-2` sentinels of §1 are gone.
-
-**Arguments.** Up to six: `a0`–`a5` (`x10`–`x15`), number in `a7` (`x17`),
-result in `a0`. The handlers are the shared semantic core; the number→handler
-table is per architecture — `os/src/syscall/table.rs` holds the riscv64 table
-(x86_64 numbers differ and arrive with the M5.4 port).
-
-**Error values.**
+The calling convention — six arguments, `-errno` on failure, the per-architecture
+number table — is in `docs/kernel/syscall.md` §1; the `-1`/`-2` sentinels of §1 are
+gone. A call returns one of these values on failure:
 
 | value | name | produced by |
 |---|---|---|

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #![no_std]
 
-// Syscall numbers the trace test asserts on (docs/kernel/syscalls.md §2).
+// Syscall numbers the trace test asserts on (docs/kernel/syscall.md §2).
 pub const SYSCALL_WRITE: usize = 64;
 pub const SYSCALL_EXIT: usize = 93;
 pub const SYSCALL_YIELD: usize = 124;
