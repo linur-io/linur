@@ -180,12 +180,12 @@ Calls linur has that 0.11 does not: `getcwd` 17, `rename` 38 (0.11's number 38 i
 
 | item | Linux 0.11 | linur target | status |
 |---|---|---|---|
-| libc | a small static libc outside the kernel tree | our own libc in `user/` | WIP M3.3 → DONE M3.3 |
-| shell | `/bin/sh` (rc) exec'd by `init` | our own shell | TODO M3.3 |
-| coreutils | distribution-dependent (ls, cat, cp, rm, mkdir, mount, ps…) | a small set: ls, cat, cd, mkdir, rm, ln, ps, echo | TODO M3.3 |
+| libc | a small static libc outside the kernel tree | our own libc in `user/` | DONE M3.3 (a Rust crate, no C ABI — `docs/kernel/userland.md` §5) |
+| shell | `/bin/sh` (rc) exec'd by `init` | our own shell | DONE M3.3 (`/bin/sh`: `<`, `>`, `|`, `;`, `cd`, `exit`, script mode — `docs/kernel/userland.md` §6) |
+| coreutils | distribution-dependent (ls, cat, cp, rm, mkdir, mount, ps…) | a small set: ls, cat, cd, mkdir, rm, ln, ps, echo | DONE M3.3 (`/bin/ls`, `cat`, `mkdir`, `rm`, `ln`, `ps`, `echo`; `cd` is a shell builtin; no `cp`, no `mv` — `docs/kernel/userland.md` §7) |
 | executable format | a.out ZMAGIC, static only | ELF, static only | DELTA F2 (own `elf/` parser since M2.5; no PIE, dynamic linking or `PT_INTERP`) |
 | shared libraries | absent | absent for v1.0 | DEFER |
-| init | `/etc/rc` then `/bin/sh` | same shape | TODO M3.3 |
+| init | `/etc/rc` then `/bin/sh` | same shape | DONE M3.3 (runs `/etc/rc` then the console shell, then exits with its status — `docs/kernel/userland.md` §8) |
 
 ## 10. Configuration and tests
 

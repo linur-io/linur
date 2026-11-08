@@ -10,7 +10,7 @@ no display device (M3.4), so the serial log is the only runtime evidence.
 
 ```sh
 cd os
-make run                      # interactive; initproc -> user_shell
+make run                      # interactive; initproc -> /etc/rc -> /bin/sh
 make test                     # boots the suite (TEST defaults to 1), then exits
 make test TEST=<app>          # boots one app as init (e.g. TEST=hello_world)
 ```

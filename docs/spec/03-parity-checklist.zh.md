@@ -181,12 +181,12 @@ linur 有而 0.11 没有的调用：`getcwd` 17、`rename` 38（0.11 的编号 3
 
 | 条目 | Linux 0.11 | linur 目标 | 状态 |
 |---|---|---|---|
-| libc | 内核树之外的一个小型静态 libc | 我们自己的 libc，位于 `user/` | WIP M3.3 → DONE M3.3 |
-| shell | 由 `init` exec 的 `/bin/sh`（rc） | 我们自己的 shell | TODO M3.3 |
-| coreutils | 取决于发行版（ls, cat, cp, rm, mkdir, mount, ps…） | 一个小集合：ls、cat、cd、mkdir、rm、ln、ps、echo | TODO M3.3 |
+| libc | 内核树之外的一个小型静态 libc | 我们自己的 libc，位于 `user/` | DONE M3.3（Rust crate，没有 C ABI — `docs/kernel/userland.md` §5） |
+| shell | 由 `init` exec 的 `/bin/sh`（rc） | 我们自己的 shell | DONE M3.3（`/bin/sh`：`<`、`>`、`|`、`;`、`cd`、`exit`、脚本模式 — `docs/kernel/userland.md` §6） |
+| coreutils | 取决于发行版（ls, cat, cp, rm, mkdir, mount, ps…） | 一个小集合：ls、cat、cd、mkdir、rm、ln、ps、echo | DONE M3.3（`/bin/ls`、`cat`、`mkdir`、`rm`、`ln`、`ps`、`echo`；`cd` 是 shell 内建；没有 `cp` 和 `mv` — `docs/kernel/userland.md` §7） |
 | 可执行文件格式 | a.out ZMAGIC，仅静态 | ELF，仅静态 | DELTA F2（自 M2.5 起自建 `elf/` 解析器；没有 PIE、动态链接或 `PT_INTERP`） |
 | 共享库 | 无 | v1.0 不提供 | DEFER |
-| init | 先跑 `/etc/rc`，再跑 `/bin/sh` | 相同的形态 | TODO M3.3 |
+| init | 先跑 `/etc/rc`，再跑 `/bin/sh` | 相同的形态 | DONE M3.3（先跑 `/etc/rc`，再跑控制台 shell，然后以其退出码退出 — `docs/kernel/userland.md` §8） |
 
 ## 10. 配置与测试
 
