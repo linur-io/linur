@@ -1,0 +1,306 @@
+# linur — the userland: libc, shell and coreutils (M3.3)
+
+Status: interface contract for M3.3. Read with `spec/02` (M3.3), `spec/01` §4,
+`docs/kernel/syscall.md` (the numbers and the calling convention),
+`docs/kernel/elf.md` §4/§5 (argv, envp, `#!`), `docs/kernel/tty.md` (the console,
+`^C` and `EINTR`) and `docs/kernel/signal.md` §5 (delivery).
+
+M3.3 turns the 55 test programs into a system someone can use: an image with a
+`/bin` directory, a shell that runs commands from the console or from a script,
+seven coreutils, and one documented extension call so `ps` can see the process
+table. The test programs stay where they are and stay in `usertests`.
+
+## 1. Scope
+
+In: the process-info call (1047) and the process name; the image layout
+(`/bin`, `/etc`, `/dev`); the `user_lib` additions the shell and the coreutils
+need; `sh` with redirection, pipes, `;`, `cd`, `exit` and script mode; `ls`,
+`cat`, `mkdir`, `rm`, `ln`, `ps`, `echo`; `/etc/rc`; the init process's shape;
+the tests.
+
+Out: job control, process groups and the controlling tty (M3.5) — so `^C`
+cannot interrupt a program the shell is waiting for; `termios`, `ioctl` and raw
+mode (M6.1); a second tty (M3.4/M6.1); `/dev/null` and the memory devices
+(M6.2); `mount`, `chroot`, `setuid` and the rest of the 0.11 set (M6.1); C
+programs and a C ABI on the libc; a PATH variable, globbing, quoting, variables,
+history, line editing and `&&`/`||`; `ls` options; `cp` and `mv`.
+
+## 2. The process-info call
+
+`getprocinfo(buf, max)` is 1047, the next number in the documented 1000+
+extension family (`docs/kernel/syscall.md` §1). v1.0 has no `/proc`, and 0.11
+offers no interface a `ps` could use, so the call is the interface.
+
+```rust
+/// One row of the process table (docs/kernel/userland.md §2).
+#[repr(C)]
+pub struct ProcInfo {
+    pub pid: u32,
+    pub ppid: u32,
+    /// The state letter: b'R', b'S', b'T' or b'Z'.
+    pub state: u32,
+    /// The process name, NUL-padded.
+    pub name: [u8; 16],
+}
+```
+
+`buf` is a user array of `max` `ProcInfo` records, 28 bytes each. The call fills
+the table in pid order, at most `max` records, and returns the number written.
+The whole table is filled in one call: the caller does not scan pids, and `ps`
+does not need a termination convention beyond the return value.
+
+* `max == 0`: nothing is written, 0 is returned, and `buf` may be null.
+* `buf` is translated and checked before anything is written, so a bad address
+  is `EFAULT` and changes nothing.
+* The table is a snapshot of the moment the call runs; a process that exits
+  during the copy keeps its row.
+
+### States
+
+`TaskStatus` is per thread, and the zombie and stopped conditions live on the
+process, so the letter is composed from three places. The main thread (tid 0)
+supplies the thread state, and the process-level conditions win:
+
+| condition | letter |
+|---|---|
+| `is_zombie` | `Z` |
+| `signals.stopped` | `T` |
+| main thread `Running` or `Ready` | `R` |
+| main thread `Blocked` | `S` |
+
+`ppid` is the pid of the parent process; the init process has no parent and
+reports 0.
+
+## 3. The process name
+
+`ProcessControlBlock` gains a `name: [u8; 16]`. `exec` sets it to the basename
+of the path it loaded, truncated to 15 bytes and NUL-padded, so a process is
+named after the program it is running. `fork` copies the parent's name, and
+`spawn` names the child after its path. The init process is named `initproc`,
+set where it is built.
+
+A name is not a path: `/bin/ls` and `ls` both name the process `ls`.
+
+## 4. The image layout
+
+```
+/            the test programs and initproc, one file each
+/bin         sh, ls, cat, mkdir, rm, ln, ps, echo
+/etc         rc
+/dev         console (5,1), null (1,3), zero (1,5)
+/tmp         created at boot by /etc/rc
+```
+
+The test programs stay in the root directory, so every path in `usertests` and
+in the 55 programs keeps working, with one exception: `cat` moves to `/bin/cat`
+and its `usertests` row names the new path (§9).
+
+`easy-fs-fuse` packs the stage directory's regular files into the root and, for
+each of the two directory names it knows (`bin`, `etc`), packs that directory's
+regular files into a directory of the same name. A deeper directory or an
+unknown one is skipped, as before. The stage directory is
+`user/build/stage/`, with `bin/` and `etc/` inside it; `user/Makefile` puts the
+eight `/bin` programs there and copies `user/etc/rc` to `stage/etc/rc`.
+
+`/dev` is not staged: the packer creates the three device nodes it has always
+created (`docs/kernel/perm.md` §9).
+
+`/etc/rc` is a tracked file in the repository, not a string in a build script:
+
+```sh
+#!/bin/sh
+# boot script
+echo rc: boot
+mkdir /tmp
+cd /tmp
+ls
+```
+
+It is a `#!` script, so the kernel's shebang handling
+(`docs/kernel/elf.md` §5) makes its argv `[/bin/sh, /etc/rc]` when it is exec'd
+directly. The init process passes the same argv explicitly (§8).
+
+## 5. The libc
+
+`user/src/lib.rs` stays a Rust crate; M3.3 adds no C ABI, because nothing links
+against it yet (`spec/02` §5). The additions:
+
+* `getprocinfo(buf: &mut [ProcInfo]) -> isize` and the `ProcInfo` struct.
+* `console::printf(fd, args)` and a `write!`-style `Write` implementation over
+  an arbitrary descriptor, so a coreutil can print to a redirected fd without
+  owning the process's stdout. `print!`/`println!` keep writing to fd 1.
+* `console::getchar() -> Option<u8>`: `None` at end of file, which is how the
+  shell sees `^D` on an empty line and the end of a script.
+* `parse::atoi(s) -> i32` for `exit <n>`.
+
+Everything else the shell and the coreutils need already exists: `open`,
+`close`, `dup`, `dup2`, `read`, `write`, `getdents`, `stat`, `mkdir`, `unlink`,
+`link`, `chdir`, `getcwd`, `fork`, `exec`, `waitpid`, `exit`, `signal`.
+
+## 6. `sh`
+
+`user/src/bin/sh.rs` replaces `user_shell.rs`. Two invocations:
+
+* `sh` reads the console.
+* `sh <path>` reads the script at `path`: the whole file is read into memory
+  and executed line by line, and the child processes keep the console on
+  descriptors 0, 1 and 2. A script's commands therefore read the console, not
+  the script file. This is a recorded divergence from a POSIX shell, whose
+  stdin for a script's commands is the script itself; it is what makes `cat`
+  with no arguments behave the same in a script as at the console.
+
+### Syntax
+
+1. A line is split on `;` into commands, left to right. A line whose first
+   non-space byte is `#` is a comment; an empty line is skipped.
+2. Each command is split on `|` into a pipeline. The shell waits for every
+   stage before reading the next command.
+3. Within a stage, the tokens `<` and `>` take the following token as a path;
+   every other token is an argument, and the first is the command. There is no
+   quoting, so an argument cannot contain a space.
+4. `>` truncates and creates; there is no `>>`.
+
+### Builtins
+
+| builtin | behaviour |
+|---|---|
+| `cd [path]` | `chdir`; with no argument it goes to `/`. The shell's cwd changes; no child is created |
+| `exit [n]` | leave with status `n` (default 0) |
+
+`cd` is a builtin because a child cannot change its parent's cwd. The shell
+keeps no cwd string: the kernel's cwd is the only copy, and every child inherits
+it at `fork`.
+
+### Command lookup
+
+The first token is tried as `/bin/<name>`; if that fails with `ENOENT` the
+token is tried as it stands, so `hello_world` in the root directory runs and
+`/bin/ls` also works. There is no `PATH` variable.
+
+### Errors
+
+Three fixed messages, written to fd 2:
+
+| condition | message |
+|---|---|
+| the lookup found no file | `sh: <name>: no such file` |
+| `exec` failed for any other reason | `sh: <name>: cannot execute` |
+| a redirect target did not open | `sh: redirect: <path>` |
+
+A failed command does not stop the script; the shell moves to the next command.
+
+### The prompt and interrupts
+
+In console mode the shell prints `$ ` before each line. In script mode it
+prints nothing.
+
+The shell installs a `SIGINT` handler with `signal()` (`docs/kernel/signal.md`
+§4), so `^C` at the prompt makes `read` return `EINTR`: the shell discards the
+line, prints a newline and prompts again. Without the handler the default
+action would terminate the shell, and because the shell is init's child and
+init exits with it, the machine would power off on one stray `^C`.
+
+`^D` on an empty line makes `read` return 0 and the shell exits with 0.
+
+The handler is not inherited: `exec` resets the handler table
+(`docs/kernel/signal.md` §3), so a program the shell runs keeps the default
+`SIGINT` action.
+
+### Exit status
+
+The shell exits with the status of `exit`, or 0 when the input ended.
+
+## 7. The coreutils
+
+Seven programs in `/bin`, plus the `cd` builtin. No program takes an option;
+an unrecognised argument is treated as a path or an operand.
+
+| program | behaviour | on failure |
+|---|---|---|
+| `ls [path]` | no argument lists the cwd; a directory lists its entries, one per line, in directory order; a file prints the path | exits 1 |
+| `cat [file...]` | copies each file to fd 1; with no argument it copies fd 0 | exits 1, after the files it did read |
+| `mkdir <path>` | `mkdir(path, 0o755)` | exits 1 |
+| `rm <path>` | `unlink(path, 0)`; a directory is an error, there is no `-r` | exits 1 |
+| `ln <old> <new>` | `link(old, new)`; there are no symbolic links | exits 1 |
+| `echo [arg...]` | the arguments joined by one space, then a newline; no `-n`, no escape processing | — |
+| `ps` | one `getprocinfo` call, then the header `PID PPID STATE NAME` and one line per process | — |
+
+`ls` skips `.` and `..` itself: `getdents` returns them
+(`os/src/fs/inode.rs`, `OSInode::getdents`).
+
+`ps` prints the state letter and the name; the pid column is left-aligned to
+four characters and the numbers are decimal.
+
+## 8. The init process
+
+`initproc` is pid 0, and its exit shuts the machine down
+(`os/src/task/mod.rs`: `board::exit` on `IDLE_PID`). It runs two shells in
+order:
+
+1. `fork`; the child execs `/bin/sh` with `[/bin/sh, /etc/rc]`. The parent
+   waits and ignores the status: a failing boot script must not stop the boot.
+2. `fork`; the child execs `/bin/sh` with `[/bin/sh]`, the console shell.
+3. The parent waits for the console shell, prints `init: shell exited <n>`,
+   and exits with `<n>`.
+
+Because `board::exit` maps a non-zero status to 1, the exit code itself is only
+visible in that line; `make verify` reads it there (§9).
+
+`exit` at the console therefore powers the machine off. `make run` starts it
+again.
+
+## 9. Tests
+
+`user/src/bin/coreutils_test.rs` joins `usertests`, which becomes 81 cases. It
+runs each program through `fork` + `exec` with its stdout redirected to a file
+in the image, then opens that file and compares the bytes, so it needs no
+console input:
+
+| case | check |
+|---|---|
+| `echo a b` | the file holds `a b\n` |
+| `ls /dev` | the file holds `console`, `null` and `zero`, one per line, and neither `.` nor `..` |
+| `cat /etc/rc` | the file equals `/etc/rc` byte for byte |
+| `mkdir /tmp/t` then `ls /` | the listing holds `tmp` |
+| `ln /etc/rc /tmp/r` then `cat /tmp/r` | the output equals `/etc/rc` |
+| `rm /tmp/r` then `cat /tmp/r` | `cat` exits non-zero |
+| `ps` | the first line is `PID PPID STATE NAME` and a later line names `sh` |
+
+The `usertests` row for `cat` names `/bin/cat`. `count_lines`, `user_shell`,
+`initproc` and `usertests` stay out of the suite, as before; the shell is
+covered by the boot phase below and by `coreutils_test`'s `ps` case.
+
+`scripts/verify.sh` gains a `shell` phase beside `tty` and `signals`. It boots
+the image normally — `initproc` runs `/etc/rc`, then the console shell — and
+feeds the console:
+
+```sh
+echo hello
+ls /dev
+cd /dev
+ls
+ps
+exit 7
+```
+
+The phase asserts QEMU status 1, the marker `init: shell exited 7`, the
+`rc: boot` line from `/etc/rc`, `hello` from the first command, the three
+`/dev` names both before and after `cd`, the `ps` header, and that `ps` named
+`sh`. `verify/report.json` gains a `shell` object beside `signals`, and
+`schema` becomes 3. `--negative` skips the phase, like the other extra boots.
+
+## 10. Deliberately not in M3.3
+
+Job control: `^C` reaches only the process inside a console `read`, and the
+shell is not reading while it waits for a child, so a running program cannot be
+interrupted from the shell. Process groups, sessions and the controlling tty
+are M3.5, and they give `^C` its real target. Until then `make run` starts a
+program, waits for it, and the only way to stop a hung one is to restart QEMU.
+
+`>>`, `&&`, `||`, quoting, variables, globbing, history, line editing: not
+needed to use the system, and each one is a parser change rather than a line.
+`cp` and `mv`: 0.11 ships neither as a program, and both are `open`/`read`/
+`write` loops that no M3.3 acceptance item names.
+
+A C ABI on the libc: `spec/02` §5 extracts a module when it has a second
+consumer or its own CI, and no C program exists to be that consumer.

@@ -22,6 +22,7 @@ updating those citations in the same commit (`writing.md`).
 | `kernel/hal.md` | reference | the `hal` traits | adding a platform capability |
 | `kernel/errno.md` | reference | the errno values and the fault-safe copy layer | returning an error from a syscall |
 | `kernel/syscall.md` | reference | syscall numbers, the calling convention, per-call error sets | adding or changing a syscall |
+| `kernel/userland.md` | reference | the libc, `sh`, the coreutils, the image layout, the init process | changing a user program, the shell or the image |
 | `kernel/x86-boot.md` | reference | loader, long mode, serial output, exit | touching `x86-boot/` |
 | `guides/debugging.md` | guide | the serial log, panic traces, the QEMU monitor, gdb | something is broken |
 | `writing.md` | policy | how docs, comments and commits are written | writing any of them |
