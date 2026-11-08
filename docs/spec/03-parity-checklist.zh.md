@@ -59,11 +59,11 @@
 
 | 条目 | Linux 0.11 | linur 目标 | 状态 |
 |---|---|---|---|
-| 编号 | 1–22，`_NSIG` 32 | 编号相同 | TODO M3.2 |
-| 投递 | 用户栈上的帧，带 restorer，发生在返回用户态的路径上 | 相同的机制 | TODO M3.2 |
-| 屏蔽 | `blocked` 字；SIGKILL 与 SIGSTOP 不可屏蔽 | 相同 | TODO M3.2 |
-| API | `signal`、`sigaction`、`sgetmask`、`ssetmask` | 名称与语义相同 | TODO M3.2 |
-| 默认动作 | SIGCHLD 忽略，其余按信号位作为退出码终止 | 相同 | TODO M3.2 |
+| 编号 | 1–22，`_NSIG` 32 | 编号相同 | DONE M3.2（`docs/kernel/signal.md` §2；23–31 接受但无名） |
+| 投递 | 用户栈上的帧，带 restorer，发生在返回用户态的路径上 | 相同的机制 | DONE M3.2（`docs/kernel/signal.md` §5/§6；`signal_test`） |
+| 屏蔽 | `blocked` 字；SIGKILL 不可屏蔽；SIGSTOP 只在 0.11 的头文件里出现，`do_signal` 从不处理停止 | SIGKILL 与 SIGSTOP 不可捕获也不可屏蔽；停止与继续由 DELTA F15 新增 | DONE M3.2（`sigkill_test`、`sigstop_test`） |
+| API | `signal`、`sigaction`、`sgetmask`、`ssetmask` | 名称与语义相同 | DONE M3.2（扩展号 1044–1046，libc 名字保留 — `docs/kernel/signal.md` §4/§9） |
+| 默认动作 | SIGCHLD 忽略，其余按信号位作为退出码终止 | 相同 | DONE M3.2（`1 << (signo - 1)`；`FAIL_TESTS` 记 1024/8/32） |
 | 作业控制 | **无**（^Z 已定义但从未接入） | v1.0 不提供 | DEFER：0.11 里也没有 |
 
 ## 5. 文件系统
@@ -147,7 +147,7 @@
 | 33 | `access` | DONE（M2.3：请求的权限位；`F_OK` 只查存在；无法解析的路径返回 `EACCES`，与 0.11 一致） |
 | 34 | `nice` | TODO M3.5 |
 | 36 | `sync` | TODO M6.1（`block_cache_sync_all()` 就是它要调用的刷新 —— `docs/kernel/block.md` §7） |
-| 37 | `kill` | WIP M1.3 → DONE M3.5：目前是五位掩码；必须接受真正的信号编号（M3.2）并支持进程组（M3.5） |
+| 37 | `kill` | WIP M3.2 → DONE M3.5：真正的信号编号、`signum` 0 与 `SIGKILL`/`SIGSTOP`/`SIGCONT` 自 M3.2 起可用；进程组留给 M3.5 |
 | 39 | `mkdir` | DONE（M2.2） |
 | 40 | `rmdir` | DONE（M2.2：`unlink` 加 `AT_REMOVEDIR` 0x200） |
 | 41 | `dup` | DONE |
@@ -156,7 +156,7 @@
 | 45 | `brk` | DONE（M2.1，即时） |
 | 46 | `setgid` | TODO M6.1 |
 | 47 | `getgid` | TODO M6.1 |
-| 48 | `signal` | TODO M3.2 |
+| 48 | `signal` | DONE M3.2（libc 函数，覆盖扩展号 1044；0.11 的 48 在 linur 里是 `access`） |
 | 49 | `geteuid` | TODO M6.1 |
 | 50 | `getegid` | TODO M6.1 |
 | 54 | `ioctl` | TODO M6.1 |
@@ -169,9 +169,9 @@
 | 64 | `getppid` | TODO M3.5 |
 | 65 | `getpgrp` | TODO M3.5 |
 | 66 | `setsid` | TODO M3.5 |
-| 67 | `sigaction` | TODO M3.2 |
-| 68 | `sgetmask` | TODO M3.2 |
-| 69 | `ssetmask` | TODO M3.2 |
+| 67 | `sigaction` | DONE M3.2（扩展号 1044） |
+| 68 | `sgetmask` | DONE M3.2（扩展号 1045） |
+| 69 | `ssetmask` | DONE M3.2（扩展号 1046） |
 | 70 | `setreuid` | TODO M6.1 |
 | 71 | `setregid` | TODO M6.1 |
 
@@ -193,7 +193,7 @@ linur 有而 0.11 没有的调用：`getcwd` 17、`rename` 38（0.11 的编号 3
 | 条目 | Linux 0.11 | linur 目标 | 状态 |
 |---|---|---|---|
 | 配置 | Makefile 加 `config.h` | `config/<board>.toml` → 生成的常量 | DELTA F8, TODO M5.1 |
-| 测试套件 | 源码树里没有 | `make verify` + 宿主机测试 + 用户态套件 | DONE（M2.1 新增 13 项实验回归测试；M2.2 新增 8 个 VFS 程序；M2.3 新增 `perm_test`、`dev_test` 与 `mount_test`；M2.4 新增 `disk_stress_test`，共 76 项，另有四组宿主机测试用例（延迟写、缓存命中、超过 64 块的容量、块回收）；M2.5 新增 `elf_test`，共 77 项，另有 `elf` crate 的 18 个宿主机测试用例；M3.1 在这 77 项之外新增 `tty_test` 启动阶段 —— `verify/report.txt`） |
+| 测试套件 | 源码树里没有 | `make verify` + 宿主机测试 + 用户态套件 | DONE（M2.1 新增 13 项实验回归测试；M2.2 新增 8 个 VFS 程序；M2.3 新增 `perm_test`、`dev_test` 与 `mount_test`；M2.4 新增 `disk_stress_test`，共 76 项，另有四组宿主机测试用例（延迟写、缓存命中、超过 64 块的容量、块回收）；M2.5 新增 `elf_test`，共 77 项，另有 `elf` crate 的 18 个宿主机测试用例；M3.1 在这 77 项之外新增 `tty_test` 启动阶段；M3.2 新增 `signal_test`、`sigkill_test` 与 `sigstop_test`，共 80 项，并新增 `sigint_test` 启动阶段 —— `verify/report.txt`） |
 | CI | 无 | 每个里程碑验收，两种架构 | WIP M1.4 → DONE M5.4（自 M1.5 起按架构的能力矩阵：riscv64 完整套件、x86_64 最小启动验证（`docs/kernel/x86-boot.md`）、x86_64 仅编译检查 —— `verify/report.json`；x86_64 的完整套件在 M5.4） |
 | 保真度证据 | — | 本文件，在每个验收处更新 | WIP → DONE M6.4 |
 

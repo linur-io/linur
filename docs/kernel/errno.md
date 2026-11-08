@@ -107,8 +107,8 @@ gone. A call returns one of these values on failure:
 |---|---|---|
 | −1 | `EPERM` | `chmod` unless the caller is root or the owner; `chown` and `mknod` unless root |
 | −2 | `ENOENT` | `open`/`exec`: no such file; `open("")`; a `#!` interpreter that does not exist |
-| −3 | `ESRCH` | `kill`/`waittid`: no such process or thread |
-| −4 | `EINTR` | `read` on the console after ISIG saw `^C`; the process is terminated before user code sees it until M3.2 installs handlers (`docs/kernel/tty.md` §7) |
+| −3 | `ESRCH` | `kill`/`waittid`: no such process or thread; since M3.2 `kill` also answers it for `signum` 0 on a missing pid |
+| −4 | `EINTR` | `read` on the console after ISIG saw `^C` or `^\`, and `sleep` woken by a signal (`docs/kernel/signal.md` §8); since M3.2 a process that installs a handler sees the value |
 | −6 | `ENXIO` | `open` of a special file no driver answers: `/dev/null`, `/dev/zero`, the memory devices and every FIFO node until M6.2 (`docs/kernel/tty.md` §7) |
 | −7 | `E2BIG` | `exec`: the `argv` and `envp` pointers and bytes do not fit the user stack |
 | −8 | `ENOEXEC` | `exec`: an image the `elf` parser refuses (`ElfError`), a wrong machine or non-`ET_EXEC` image, no loadable segment, out-of-range or overlapping segments, an empty `#!` interpreter, or a `#!` chain deeper than 4 (`docs/kernel/elf.md` §5/§6) |
@@ -121,7 +121,7 @@ gone. A call returns one of these values on failure:
 | −17 | `EEXIST` | `open` with `O_CREAT` and `O_EXCL` on an existing path; `mkdir`; `link` on an existing name |
 | −20 | `ENOTDIR` | a path component, or a trailing `/`, that is not a directory (every path-taking call); `open` with `O_DIRECTORY` on a non-directory; `getdents64` on a non-directory; `unlink` with `AT_REMOVEDIR` on a non-directory |
 | −21 | `EISDIR` | `open` with `O_CREAT` or `O_TRUNC` on a directory, or a directory opened for writing; `read` on a directory; `unlink` of a directory without `AT_REMOVEDIR` |
-| −22 | `EINVAL` | bad flag bits, object id, signal, or multithreaded `fork`/`exec`; an invalid `mknod` type or an `access` mode outside 0o7 (M2.3) |
+| −22 | `EINVAL` | bad flag bits, object id, or multithreaded `fork`/`exec`; an invalid `mknod` type or an `access` mode outside 0o7 (M2.3); since M3.2 a signal number outside 1–31, and `sigaction` of `SIGKILL`/`SIGSTOP` |
 | −29 | `ESPIPE` | `lseek` on a character device (`stdin`/`stdout`) or a pipe |
 | −34 | `ERANGE` | `getcwd` with a buffer smaller than the path plus its NUL |
 | −35 | `EDEADLK` | the deadlock detector refuses the request |

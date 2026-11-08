@@ -154,7 +154,8 @@ producer.
 | ERASE `0x7F` | drop the last byte, if any | `"\b \b"` |
 | KILL `0x15` | discard the line | `"\r\n"` |
 | EOF `0x04` | with bytes: mark the line ready, no LF; without bytes: mark the empty line ready | none |
-| INTR `0x03` | discard the line, set `SIGINT` on the current process, `read` returns `-EINTR` | none |
+| INTR `0x03` | discard the line, raise `SIGINT` on the current process, `read` returns `-EINTR` | none |
+| QUIT `0x1c` | discard the line, raise `SIGQUIT`, `read` returns `-EINTR` | none |
 | QUIT `0x1C`, SUSP `0x1A` | ignored | none |
 | anything else | store it if the line has room | the byte |
 
@@ -164,10 +165,12 @@ producer.
   output has no `OPOST`/`ONLCR`, so `write` bytes leave unchanged and a
   program's `"\n"` reaches the terminal without a CR. 0.11 translates in
   `OPOST`; the difference is recorded for M6.1 with `termios`.
-* `^C` targets the process inside `read`, the only process the tty can name
-  before process groups exist (M3.5). The signal check runs after the syscall
-  returns, so the process dies with the default action and never sees `EINTR`.
-* `^Z` does nothing, as in 0.11.
+* `^C` and `^\` target the process inside `read`, the only process the tty can
+  name before process groups exist (M3.5). Since M3.2 delivery runs on the way
+  back to user mode (`docs/kernel/signal.md` §5): a program with a handler sees
+  `EINTR` and its handler runs; without one it dies with `SIGINT`, which is
+  `exit(2)`.
+* `^Z` does nothing, as in 0.11 (M3.5 names the target).
 * Bytes above `0x7F` are stored and echoed unchanged; there is no UTF-8 or
   character-set state.
 
@@ -210,9 +213,9 @@ a descriptor that is already open keeps the table above.
   `/dev/null`, `/dev/zero`, the memory devices (M6.2) and every FIFO node
   (M6.2). The permission check runs first, so a caller that may not open the node
   still gets `EACCES`.
-* `EINTR` (`-4`): `read` returned after ISIG saw `^C`. The value joins
-  the kernel and user lists and `docs/kernel/errno.md` §6; the process is
-  terminated before user code can see it, until M3.2 installs handlers.
+* `EINTR` (`-4`): `read` returned after ISIG saw `^C` or `^\`. A program with a
+  handler for that signal sees the value and keeps running
+  (`docs/kernel/signal.md` §8); without one the default action terminates it.
 * `read` returns 0 at end of file: an empty `^D` line. The next `read`
   blocks again; EOF is not sticky.
 * `EINVAL` for an invalid flag combination and `EACCES` for the permission
@@ -233,7 +236,7 @@ when every case held, the shape `dev_test` uses.
 | KILL | `junk 0x15 ok\n` | `read` 3, `ok\n` |
 | half line at `^D` | `tail 0x04` | `read` 4, `tail` |
 | empty line at `^D` | `0x04` | `read` 0 |
-| `^C` while blocked | `0x03` | the process dies with `SIGINT` |
+| `^C` while blocked | `0x03` | the process dies with `SIGINT` (`exit(2)`) |
 
 The harness feeds the whole file in one go after a delay. QEMU's serial backend
 holds the bytes until the UART receive FIFO has room, so the 31-byte burst
@@ -247,21 +250,22 @@ status. `make run` is unchanged.
 `TEST=tty_test`, `STDIN_DELAY=6`, `TEST_TIMEOUT=60`, and the input above written
 by one `printf`. The phase asserts: QEMU status 1 (the `^C`
 death of pid 0 collapses to 1), `tty_test: 6/6 passed`, both `^C` markers
-`[kernel] Killed, SIGINT=2` and
-`[kernel] Idle process exit with exit_code -2`, and two echo markers. An echoed
+`[kernel] killed by signal 2` and
+`[kernel] Idle process exit with exit_code 2`, and two echo markers. An echoed
 line end is a CR and no program output produces one, so `hello\r` and
 `junk\r` in the log prove ECHO. A failure fails the suite verdict;
 `--negative` skips the phase like the x86 and lone-sleeper phases.
 
 `verify/report.json` gains a `tty` object beside `solo_sleep` — `app`,
 `boot.exit_code` 1, `boot.expected` 1, `marker`, `echo`, `sigint` — and
-`schema` becomes 2.
+`schema` becomes 2. M3.2 adds a `signals` object beside it (`app`, `boot`,
+`marker`) for the `sigint_test` boot.
 
 ## 9. Deliberately not in M3.1
 
 Interrupt-driven receive, type-ahead, and `^C` interrupting a program that is
-not reading: M3.2, which needs the PLIC, a kernel-mode trap path and a wait
-queue. `SIGQUIT` and `^Z`: M3.2 and M3.5. `termios`, `ioctl`,
+not reading: still open, and it needs the PLIC, a kernel-mode trap path and a
+wait queue. `^Z`: M3.5. `termios`, `ioctl`,
 `OPOST`/`ONLCR`, `IXON` and raw mode: M6.1. A second tty and
 `/dev/ttyS0`: M3.4/M6.1. The VGA console as a backend: M3.4. Process groups,
 sessions and the controlling tty, the final target of ISIG: M3.5. `/dev/null`,

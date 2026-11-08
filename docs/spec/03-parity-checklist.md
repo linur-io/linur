@@ -58,11 +58,11 @@ Every row must end as exactly one of:
 
 | item | Linux 0.11 | linur target | status |
 |---|---|---|---|
-| numbers | 1–22, `_NSIG` 32 | same numbering | TODO M3.2 |
-| delivery | user-stack frame with restorer, on the user-mode return path | same mechanism | TODO M3.2 |
-| mask | `blocked` word; SIGKILL and SIGSTOP unblockable | same | TODO M3.2 |
-| API | `signal`, `sigaction`, `sgetmask`, `ssetmask` | same names and semantics | TODO M3.2 |
-| default actions | SIGCHLD ignored, otherwise terminate with the signal bit as exit code | same | TODO M3.2 |
+| numbers | 1–22, `_NSIG` 32 | same numbering | DONE M3.2 (`docs/kernel/signal.md` §2; 23–31 accepted unnamed) |
+| delivery | user-stack frame with restorer, on the user-mode return path | same mechanism | DONE M3.2 (`docs/kernel/signal.md` §5/§6; `signal_test`) |
+| mask | `blocked` word; SIGKILL unblockable; SIGSTOP unblockable in 0.11's headers but its `do_signal` never handles a stop | SIGKILL and SIGSTOP unblockable and uncatchable; stop/continue added by DELTA F15 | DONE M3.2 (`sigkill_test`, `sigstop_test`) |
+| API | `signal`, `sigaction`, `sgetmask`, `ssetmask` | same names and semantics | DONE M3.2 (extensions 1044–1046, libc names kept — `docs/kernel/signal.md` §4/§9) |
+| default actions | SIGCHLD ignored, otherwise terminate with the signal bit as exit code | same | DONE M3.2 (`1 << (signo - 1)`; `FAIL_TESTS` carry 1024/8/32) |
 | job control | **absent** (^Z is defined but never wired) | absent for v1.0 | DEFER: not in 0.11 either |
 
 ## 5. Filesystem
@@ -146,7 +146,7 @@ Every row must end as exactly one of:
 | 33 | `access` | DONE (M2.3: the requested bits; `F_OK` checks existence; a path that does not resolve is `EACCES`, as in 0.11) |
 | 34 | `nice` | TODO M3.5 |
 | 36 | `sync` | TODO M6.1 (`block_cache_sync_all()` is the flush it will call — `docs/kernel/block.md` §7) |
-| 37 | `kill` | WIP M1.3 → DONE M3.5: today a five-bit mask; must take real signal numbers (M3.2) and support groups (M3.5) |
+| 37 | `kill` | WIP M3.2 → DONE M3.5: real signal numbers, `signum` 0 and `SIGKILL`/`SIGSTOP`/`SIGCONT` since M3.2; process groups are M3.5 |
 | 39 | `mkdir` | DONE (M2.2) |
 | 40 | `rmdir` | DONE (M2.2: `unlink` with `AT_REMOVEDIR` 0x200) |
 | 41 | `dup` | DONE |
@@ -155,7 +155,7 @@ Every row must end as exactly one of:
 | 45 | `brk` | DONE (M2.1, eager) |
 | 46 | `setgid` | TODO M6.1 |
 | 47 | `getgid` | TODO M6.1 |
-| 48 | `signal` | TODO M3.2 |
+| 48 | `signal` | DONE M3.2 (the libc function over extension 1044; 0.11's number 48 is `access` here) |
 | 49 | `geteuid` | TODO M6.1 |
 | 50 | `getegid` | TODO M6.1 |
 | 54 | `ioctl` | TODO M6.1 |
@@ -168,9 +168,9 @@ Every row must end as exactly one of:
 | 64 | `getppid` | TODO M3.5 |
 | 65 | `getpgrp` | TODO M3.5 |
 | 66 | `setsid` | TODO M3.5 |
-| 67 | `sigaction` | TODO M3.2 |
-| 68 | `sgetmask` | TODO M3.2 |
-| 69 | `ssetmask` | TODO M3.2 |
+| 67 | `sigaction` | DONE M3.2 (extension 1044) |
+| 68 | `sgetmask` | DONE M3.2 (extension 1045) |
+| 69 | `ssetmask` | DONE M3.2 (extension 1046) |
 | 70 | `setreuid` | TODO M6.1 |
 | 71 | `setregid` | TODO M6.1 |
 
@@ -192,7 +192,7 @@ Calls linur has that 0.11 does not: `getcwd` 17, `rename` 38 (0.11's number 38 i
 | item | Linux 0.11 | linur target | status |
 |---|---|---|---|
 | configuration | Makefile plus `config.h` | `config/<board>.toml` → generated consts | DELTA F8, TODO M5.1 |
-| test suite | none in tree | `make verify` + host tests + userland suite | DONE (M2.1 adds the 13 lab regression tests; M2.2 adds the 8 VFS programs; M2.3 adds `perm_test`, `dev_test` and `mount_test`; M2.4 adds `disk_stress_test` for 76 in total, plus four host-test case groups (delayed write, cache hits, >64-block capacity, reclamation); M2.5 adds `elf_test` for 77 in total, plus the `elf` crate's 18 host-test cases; M3.1 adds the `tty_test` boot phase outside those 77 — `verify/report.txt`) |
+| test suite | none in tree | `make verify` + host tests + userland suite | DONE (M2.1 adds the 13 lab regression tests; M2.2 adds the 8 VFS programs; M2.3 adds `perm_test`, `dev_test` and `mount_test`; M2.4 adds `disk_stress_test` for 76 in total, plus four host-test case groups (delayed write, cache hits, >64-block capacity, reclamation); M2.5 adds `elf_test` for 77 in total, plus the `elf` crate's 18 host-test cases; M3.1 adds the `tty_test` boot phase outside those 77; M3.2 adds `signal_test`, `sigkill_test` and `sigstop_test` for 80 in total, plus the `sigint_test` boot phase — `verify/report.txt`) |
 | CI | none | every milestone acceptance, both architectures | WIP M1.4 → DONE M5.4 (per-architecture capability matrix from M1.5: riscv64 full suite, x86_64 minimal boot path (`docs/kernel/x86-boot.md`), x86_64 compile-only check — `verify/report.json`; the x86_64 full suite is M5.4) |
 | parity evidence | — | this file, updated at each acceptance | WIP → DONE M6.4 |
 

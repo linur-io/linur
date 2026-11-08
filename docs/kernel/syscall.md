@@ -9,8 +9,9 @@ in the subsystem document named in §3. A number is added here and in
 
 * Numbers are Linux riscv64 numbers where the call exists there; a call linur
   adds takes the 1000+ extension family (`spec/01` §4). The thread and
-  synchronisation set is 1000–1032; M2.1 continues at 1040, and 1044 is the next
-  free extension number.
+  synchronisation set is 1000–1032; M2.1 continues at 1040, M3.2 uses 1044–1046
+  for `sigaction`/`sgetmask`/`ssetmask`, and 1047 is the next free extension
+  number.
 * `creat` has no number: it is the libc wrapper over `open`, as on Linux.
 * `dup2` takes an extension number because riscv64 Linux keeps only `dup3`.
 * The `dirfd`/`AT_FDCWD` argument of the Linux calls these numbers belong to is
@@ -49,6 +50,10 @@ in the subsystem document named in §3. A number is added here and in
 | 1041 | `trace` | `request`, `id`, `data` | request-dependent (`docs/kernel/syscalls.md` §6) | `EINVAL`, `EFAULT` |
 | 1042 | `set_priority` | `priority` | the priority | `EINVAL` |
 | 1043 | `dup2` | `oldfd`, `newfd` | the new descriptor | `EBADF` |
+| 129 | `kill` | `pid`, `signum` | 0 | `ESRCH`, `EINVAL` |
+| 1044 | `sigaction` | `signum`, `act`, `oldact` | 0 | `EINVAL`, `EFAULT` |
+| 1045 | `sgetmask` | — | the blocked word | — |
+| 1046 | `ssetmask` | `mask` | the previous blocked word | — |
 
 `unlinkat`'s flags are `AT_REMOVEDIR` = 0x200 (Linux); `rmdir(path)` is
 `unlink(path, AT_REMOVEDIR)` at the libc layer. `open`'s `mode` is the permission
@@ -65,6 +70,7 @@ M3.1 `open` of a character device answers through the device table
 | `getcwd`, `mkdir`, `unlink`, `link`, `rename`, `chdir`, `open`, `getdents64`, `lseek`, `stat`, `fstat` | `docs/kernel/vfs.md` §4–§11 |
 | `mknod`, `access`, `chmod`, `chown`, `umask` | `docs/kernel/perm.md` §6–§7 |
 | `brk`, `munmap`, `mmap`, `dup2`, `spawn`, `trace`, `set_priority` | `docs/kernel/syscalls.md` §3–§9 |
+| `kill`, `sigaction`, `sgetmask`, `ssetmask` | `docs/kernel/signal.md` §4 |
 
 The console's `read` and `write` are specified in `docs/kernel/tty.md` §4 and §7.
 
