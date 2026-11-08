@@ -4,7 +4,7 @@ mod id;
 mod manager;
 mod process;
 mod processor;
-mod signal;
+pub mod signal;
 mod switch;
 #[allow(clippy::module_inception)]
 mod task;
@@ -12,11 +12,13 @@ mod task;
 use self::id::TaskUserRes;
 use crate::board;
 use crate::fs::{Cred, lookup, read_all, root};
+use crate::mm::copy_to_user;
 use crate::timer::remove_timer;
 use alloc::{sync::Arc, vec::Vec};
 use lazy_static::*;
 use manager::fetch_task;
-use process::ProcessControlBlock;
+pub use process::ProcessControlBlock;
+use signal::{FRAME_BLOCKED, FRAME_SEPC, FRAME_SIZE, SIG_DFL, SIG_IGN, SIGSEGV};
 use switch::__switch;
 
 pub use context::TaskContext;
@@ -26,7 +28,7 @@ pub use processor::{
     current_process, current_task, current_trap_cx, current_trap_cx_user_va, current_user_token,
     run_tasks, schedule, take_current_task,
 };
-pub use signal::SignalFlags;
+pub use signal::{DefaultAction, SignalState, exit_code};
 pub use task::{TaskControlBlock, TaskStatus};
 
 /// Deschedule the current task; it pays one stride before it can be picked
@@ -165,19 +167,137 @@ pub fn syscall_count(syscall_id: usize) -> isize {
     current_task().unwrap().syscall_count(syscall_id)
 }
 
-pub fn check_signals_of_current() -> Option<(i32, &'static str)> {
-    let process = current_process();
-    let process_inner = process.inner_exclusive_access();
-    process_inner.signals.check_error()
+/// True when the current process holds a signal it may receive now.
+pub fn signal_pending() -> bool {
+    current_process().inner_exclusive_access().signals.pending() != 0
 }
 
-pub fn current_add_signal(signal: SignalFlags) {
-    let process = current_process();
-    let mut process_inner = process.inner_exclusive_access();
-    process_inner.signals |= signal;
+/// Raise `signo` on the current process; blocked signals stay pending.
+pub fn raise_signal(signo: usize) {
+    current_process()
+        .inner_exclusive_access()
+        .signals
+        .raise(signo);
 }
 
+/// Deliver at most one pending signal before the return to user mode
+/// (docs/kernel/signal.md §5).
+pub fn deliver_signals() {
+    loop {
+        let process = current_process();
+        if process.inner_exclusive_access().signals.stopped {
+            park_for_stop(&process);
+            drop(process);
+            continue;
+        }
+        let Some(signo) = process.inner_exclusive_access().signals.take() else {
+            return;
+        };
+        let action = process.inner_exclusive_access().signals.action(signo);
+        match action.handler {
+            SIG_IGN => {}
+            SIG_DFL => match signal::default_action(signo) {
+                DefaultAction::Ignore => {}
+                DefaultAction::Continue => resume_process(&process),
+                DefaultAction::Stop => {
+                    process.inner_exclusive_access().signals.stopped = true;
+                    park_for_stop(&process);
+                }
+                DefaultAction::Terminate => {
+                    // The Arc must go before the diverging exit: a live clone in
+                    // this frame would keep the dead process from being reaped.
+                    drop(process);
+                    println!("[kernel] killed by signal {}", signo);
+                    exit_current_and_run_next(exit_code(signo));
+                    return;
+                }
+            },
+            handler => {
+                process.inner_exclusive_access().signals.rearm(signo);
+                if !build_frame(&process, signo, handler, action.mask) {
+                    // No usable stack for a frame: the process dies with SIGSEGV.
+                    // The Arc goes before the diverging exit, or the dead process
+                    // could never be reaped.
+                    drop(process);
+                    println!("[kernel] killed by signal {}", SIGSEGV);
+                    exit_current_and_run_next(exit_code(SIGSEGV));
+                }
+                return;
+            }
+        }
+    }
+}
+
+/// Clear the stop flag and wake every parked thread.
+fn resume_process(process: &Arc<ProcessControlBlock>) {
+    let mut inner = process.inner_exclusive_access();
+    inner.signals.stopped = false;
+    let parked: Vec<usize> = inner.signals.stopped_tasks.drain(..).collect();
+    drop(inner);
+    for tid in parked {
+        let task = process.inner_exclusive_access().get_task(tid);
+        wakeup_task(task);
+    }
+}
+
+/// Park the calling thread until the process is resumed.
+fn park_for_stop(process: &Arc<ProcessControlBlock>) {
+    let tid = current_task()
+        .unwrap()
+        .inner_exclusive_access()
+        .res
+        .as_ref()
+        .unwrap()
+        .tid;
+    {
+        let mut inner = process.inner_exclusive_access();
+        if !inner.signals.stopped_tasks.contains(&tid) {
+            inner.signals.stopped_tasks.push(tid);
+        }
+    }
+    block_current_and_run_next();
+}
 pub fn remove_inactive_task(task: Arc<TaskControlBlock>) {
     remove_task(Arc::clone(&task));
     remove_timer(Arc::clone(&task));
+}
+/// Write the handler frame on the user stack and point the trap context at the
+/// handler (docs/kernel/signal.md §6).
+fn build_frame(
+    process: &Arc<ProcessControlBlock>,
+    signo: usize,
+    handler: usize,
+    mask: u32,
+) -> bool {
+    let token = process.inner_exclusive_access().memory_set.token();
+    let cx = current_trap_cx();
+    let top = (cx.x[2] - FRAME_SIZE) & !0xf;
+    let mut frame = [0u8; FRAME_SIZE];
+    for (index, value) in cx.x.iter().enumerate() {
+        frame[index * 8..index * 8 + 8].copy_from_slice(&value.to_ne_bytes());
+    }
+    frame[FRAME_SEPC..FRAME_SEPC + 8].copy_from_slice(&cx.sepc.to_ne_bytes());
+    frame[FRAME_BLOCKED..FRAME_BLOCKED + 8]
+        .copy_from_slice(&(cx_blocked(process) as u64).to_ne_bytes());
+    if copy_to_user(token, top as *mut u8, &frame).is_err() {
+        return false;
+    }
+    cx.x[2] = top;
+    cx.sepc = handler;
+    cx.x[1] = process
+        .inner_exclusive_access()
+        .signals
+        .action(signo)
+        .restorer;
+    cx.x[10] = signo;
+    process
+        .inner_exclusive_access()
+        .signals
+        .block_during_handler(mask);
+    true
+}
+
+/// The blocked word the restorer restores.
+fn cx_blocked(process: &Arc<ProcessControlBlock>) -> u32 {
+    process.inner_exclusive_access().signals.blocked()
 }

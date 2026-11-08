@@ -19,12 +19,15 @@ macro_rules! linker_symbol_addr {
 pub mod console;
 mod errno;
 mod lang_items;
+pub mod signal;
 mod syscall;
 
+pub use signal::{SigAction, sgetmask, sigaction, signal, ssetmask};
+
 pub use errno::{
-    E2BIG, EACCES, EAGAIN, EBADF, ECHILD, EDEADLK, EEXIST, EFAULT, EINVAL, EISDIR, ENAMETOOLONG,
-    ENOENT, ENOEXEC, ENOMEM, ENOSYS, ENOTDIR, ENOTEMPTY, ENXIO, EPERM, ERANGE, ESPIPE, ESRCH,
-    errno,
+    E2BIG, EACCES, EAGAIN, EBADF, ECHILD, EDEADLK, EEXIST, EFAULT, EINTR, EINVAL, EISDIR,
+    ENAMETOOLONG, ENOENT, ENOEXEC, ENOMEM, ENOSYS, ENOTDIR, ENOTEMPTY, ENXIO, EPERM, ERANGE,
+    ESPIPE, ESRCH, errno,
 };
 
 extern crate alloc;
@@ -385,18 +388,9 @@ pub fn waitpid_nb(pid: usize, exit_code: &mut i32) -> isize {
     sys_waitpid(pid as isize, exit_code as *mut _)
 }
 
-bitflags! {
-    pub struct SignalFlags: i32 {
-        const SIGINT    = 1 << 2;
-        const SIGILL    = 1 << 4;
-        const SIGABRT   = 1 << 6;
-        const SIGFPE    = 1 << 8;
-        const SIGSEGV   = 1 << 11;
-    }
-}
-
-pub fn kill(pid: usize, signal: i32) -> isize {
-    sys_kill(pid, signal)
+/// Send `signum` to process `pid`; 0 only tests that the process exists.
+pub fn kill(pid: usize, signum: usize) -> isize {
+    sys_kill(pid, signum)
 }
 
 pub fn sleep(sleep_ms: usize) {

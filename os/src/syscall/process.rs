@@ -3,11 +3,14 @@ use crate::config::USER_STACK_SIZE;
 use crate::errno::{E2BIG, EACCES, EAGAIN, ECHILD, EINVAL, ENOEXEC, ESRCH};
 use crate::fs::{Cred, Dentry, MAY_EXEC, lookup, permission, read_all};
 use crate::mm::{copy_from_user, copy_to_user, translated_str};
+use crate::task::ProcessControlBlock;
+use crate::task::signal::{SIGCONT, SIGKILL, SigAction, catchable, valid};
 use crate::task::{
-    SignalFlags, current_process, current_task, current_user_token, exit_current_and_run_next,
-    pid2process, suspend_current_and_run_next, syscall_count,
+    current_process, current_task, current_user_token, exit_current_and_run_next, pid2process,
+    suspend_current_and_run_next, syscall_count, wakeup_task,
 };
 use crate::timer::get_time_ms;
+use crate::timer::remove_timer;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -266,15 +269,104 @@ pub fn sys_trace(request: usize, id: usize, data: usize) -> isize {
     }
 }
 
-pub fn sys_kill(pid: usize, signal: u32) -> isize {
-    if let Some(process) = pid2process(pid) {
-        if let Some(flag) = SignalFlags::from_bits(signal) {
-            process.inner_exclusive_access().signals |= flag;
-            0
-        } else {
-            EINVAL
-        }
-    } else {
-        ESRCH
+/// Send `signo` to process `pid`: 0 only tests that it exists. `SIGKILL` and
+/// `SIGCONT` act on the target at once, because a parked process never reaches
+/// a trap return on its own; every other signal waits for one
+/// (docs/kernel/signal.md §4/§5/§7).
+pub fn sys_kill(pid: usize, signo: usize) -> isize {
+    let Some(process) = pid2process(pid) else {
+        return ESRCH;
+    };
+    if signo == 0 {
+        return 0;
     }
+    if !valid(signo) {
+        return EINVAL;
+    }
+    process.inner_exclusive_access().signals.raise(signo);
+    if signo == SIGKILL || signo == SIGCONT {
+        resume(&process);
+    }
+    // A task blocked in sleep must reach a trap return to see the signal.
+    // The length is read first: a temporary borrow in a `for` head would still
+    // be alive inside the body and the next access would panic.
+    let task_count = process.inner_exclusive_access().tasks.len();
+    for tid in 0..task_count {
+        let Some(task) = process.inner_exclusive_access().tasks[tid].clone() else {
+            continue;
+        };
+        if remove_timer(Arc::clone(&task)) {
+            wakeup_task(task);
+        }
+    }
+    0
+}
+
+/// Clear the stop flag and put every parked thread back on the ready set.
+fn resume(process: &Arc<ProcessControlBlock>) {
+    let mut inner = process.inner_exclusive_access();
+    inner.signals.stopped = false;
+    let parked: Vec<usize> = inner.signals.stopped_tasks.drain(..).collect();
+    drop(inner);
+    for tid in parked {
+        let task = process.inner_exclusive_access().get_task(tid);
+        wakeup_task(task);
+    }
+}
+/// The bytes of `action`, for the fault-safe copy layer.
+fn action_to_bytes(action: &SigAction) -> [u8; core::mem::size_of::<SigAction>()] {
+    let mut bytes = [0u8; core::mem::size_of::<SigAction>()];
+    bytes[0..8].copy_from_slice(&action.handler.to_ne_bytes());
+    bytes[8..12].copy_from_slice(&action.mask.to_ne_bytes());
+    bytes[12..16].copy_from_slice(&action.flags.to_ne_bytes());
+    bytes[16..24].copy_from_slice(&action.restorer.to_ne_bytes());
+    bytes
+}
+
+/// Install or query the action of `signum`.
+pub fn sys_sigaction(signum: usize, act: *const SigAction, oldact: *mut SigAction) -> isize {
+    if !valid(signum) || !catchable(signum) {
+        return EINVAL;
+    }
+    let process = current_process();
+    let token = current_user_token();
+    let mut new = None;
+    if !act.is_null() {
+        let mut action = SigAction::new();
+        let raw = unsafe {
+            core::slice::from_raw_parts_mut(
+                &mut action as *mut SigAction as *mut u8,
+                core::mem::size_of::<SigAction>(),
+            )
+        };
+        if let Err(e) = copy_from_user(token, raw, act as *const u8) {
+            return e;
+        }
+        new = Some(action);
+    }
+    let mut inner = process.inner_exclusive_access();
+    let old = match new {
+        Some(action) => inner.signals.set_action(signum, action),
+        None => inner.signals.action(signum),
+    };
+    drop(inner);
+    if !oldact.is_null()
+        && let Err(e) = copy_to_user(token, oldact as *mut u8, &action_to_bytes(&old))
+    {
+        return e;
+    }
+    0
+}
+
+/// The blocked word.
+pub fn sys_sgetmask() -> isize {
+    current_process().inner_exclusive_access().signals.blocked() as isize
+}
+
+/// Replace the blocked word; returns the previous one.
+pub fn sys_ssetmask(mask: u32) -> isize {
+    current_process()
+        .inner_exclusive_access()
+        .signals
+        .set_blocked(mask) as isize
 }

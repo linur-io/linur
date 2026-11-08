@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-use crate::errno::{EDEADLK, EINVAL};
+use crate::errno::{EDEADLK, EINTR, EINVAL};
 use crate::sync::{Condvar, Mutex, MutexBlocking, MutexSpin, Semaphore};
-use crate::task::{block_current_and_run_next, current_process, current_task};
+use crate::task::{block_current_and_run_next, current_process, current_task, signal_pending};
 use crate::timer::{add_timer, get_time_ms};
 use alloc::sync::Arc;
 
@@ -43,12 +43,15 @@ pub fn sys_enable_deadlock_detect(is_enable: usize) -> isize {
     0
 }
 
+/// Sleep for `ms`; `EINTR` when a signal woke the task before its timer
+/// (docs/kernel/signal.md §8).
 pub fn sys_sleep(ms: usize) -> isize {
     let expire_ms = get_time_ms() + ms;
     let task = current_task().unwrap();
     add_timer(expire_ms, task);
     block_current_and_run_next();
-    0
+    // A signal that woke the task is still pending here; the timer firing is not.
+    if signal_pending() { EINTR } else { 0 }
 }
 
 pub fn sys_mutex_create(blocking: bool) -> isize {

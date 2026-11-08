@@ -3,7 +3,7 @@ use super::TaskControlBlock;
 use super::id::RecycleAllocator;
 use super::manager::insert_into_pid2process;
 use super::{PidHandle, pid_alloc};
-use super::{SignalFlags, add_task};
+use super::{SignalState, add_task};
 use crate::config::USER_STACK_SIZE;
 use crate::drivers::tty::TtyFile;
 use crate::fs::{Dentry, FileDescriptor, root};
@@ -37,7 +37,8 @@ pub struct ProcessControlBlockInner {
     /// Permission bits cleared from every file this process creates.
     pub umask: u16,
     pub fd_table: Vec<Option<FileDescriptor>>,
-    pub signals: SignalFlags,
+    /// Pending and blocked signals, the handler table and the stop flag.
+    pub signals: SignalState,
     pub tasks: Vec<Option<Arc<TaskControlBlock>>>,
     pub task_res_allocator: RecycleAllocator,
     pub mutex_list: Vec<Option<Arc<dyn Mutex>>>,
@@ -222,6 +223,7 @@ impl ProcessControlBlock {
                     uid: 0,
                     gid: 0,
                     umask: 0o022,
+                    signals: SignalState::new(),
                     fd_table: vec![
                         // 0 -> the console, read-only
                         Some(FileDescriptor::new(
@@ -238,7 +240,6 @@ impl ProcessControlBlock {
                             false,
                         )),
                     ],
-                    signals: SignalFlags::empty(),
                     tasks: Vec::new(),
                     task_res_allocator: RecycleAllocator::new(),
                     mutex_list: Vec::new(),
@@ -361,6 +362,8 @@ impl ProcessControlBlock {
         drop(task_inner);
         // The new image is installed, so this exec succeeds: close CLOEXEC fds.
         let mut inner = self.inner_exclusive_access();
+        // Handler addresses belong to the replaced image (docs/kernel/signal.md §3).
+        inner.signals.reset_for_exec();
         for fd in inner.fd_table.iter_mut() {
             if fd.as_ref().is_some_and(|descriptor| descriptor.cloexec) {
                 *fd = None;
@@ -392,7 +395,7 @@ impl ProcessControlBlock {
                     gid: parent.gid,
                     umask: parent.umask,
                     fd_table: parent.fd_table.clone(),
-                    signals: SignalFlags::empty(),
+                    signals: parent.signals.fork_from(),
                     tasks: Vec::new(),
                     task_res_allocator: RecycleAllocator::new(),
                     mutex_list: Vec::new(),

@@ -4,8 +4,7 @@ mod context;
 use crate::config::TRAMPOLINE;
 use crate::syscall::dispatch;
 use crate::task::{
-    SignalFlags, check_signals_of_current, current_add_signal, current_trap_cx,
-    current_trap_cx_user_va, current_user_token, exit_current_and_run_next,
+    current_trap_cx, current_trap_cx_user_va, current_user_token, deliver_signals, raise_signal,
     suspend_current_and_run_next,
 };
 use crate::timer::{check_timer, set_next_trigger};
@@ -82,10 +81,10 @@ pub fn trap_handler() -> ! {
                 current_trap_cx().sepc,
             );
             */
-            current_add_signal(SignalFlags::SIGSEGV);
+            raise_signal(crate::task::signal::SIGSEGV);
         }
         Trap::Exception(Exception::IllegalInstruction) | Trap::Exception(Exception::Breakpoint) => {
-            current_add_signal(SignalFlags::SIGILL);
+            raise_signal(crate::task::signal::SIGILL);
         }
         Trap::Interrupt(Interrupt::SupervisorTimer) => {
             set_next_trigger();
@@ -100,11 +99,8 @@ pub fn trap_handler() -> ! {
             );
         }
     }
-    // check signals
-    if let Some((errno, msg)) = check_signals_of_current() {
-        println!("[kernel] {}", msg);
-        exit_current_and_run_next(errno);
-    }
+    // A pending signal is delivered here, on the way back to user mode.
+    deliver_signals();
     trap_return();
 }
 

@@ -7,7 +7,8 @@ use crate::errno::EINTR;
 use crate::fs::{File, S_IFCHR, Stat};
 use crate::mm::UserBuffer;
 use crate::sync::UPSafeCell;
-use crate::task::{SignalFlags, current_add_signal, suspend_current_and_run_next};
+use crate::task::signal::{SIGINT, SIGQUIT};
+use crate::task::{raise_signal, suspend_current_and_run_next};
 use lazy_static::*;
 
 /// The largest canonical line, 0.11's queue size (docs/kernel/tty.md §4).
@@ -21,7 +22,7 @@ const KILL: u8 = 0x15;
 const EOF: u8 = 0x04;
 /// Interrupt: signal the reading process.
 const INTR: u8 = 0x03;
-/// Quit: ignored until M3.2.
+/// Quit: signal the reading process with `SIGQUIT`.
 const QUIT: u8 = 0x1c;
 /// Suspend: ignored, as in 0.11.
 const SUSP: u8 = 0x1a;
@@ -93,12 +94,12 @@ impl File for TtyFile {
             }
             match uart::poll_byte() {
                 Some(byte) => {
-                    let interrupted = {
+                    let outcome = {
                         let mut tty = TTY.exclusive_access();
-                        feed(&mut tty, byte).is_err()
+                        feed(&mut tty, byte)
                     };
-                    if interrupted {
-                        current_add_signal(SignalFlags::SIGINT);
+                    if let Err(signo) = outcome {
+                        raise_signal(signo);
                         return Err(EINTR);
                     }
                 }
@@ -142,8 +143,8 @@ fn copy_out(user_buf: &mut UserBuffer, bytes: &[u8]) {
     }
 }
 
-/// Feed one byte to the line discipline; `Err(EINTR)` interrupts the read.
-fn feed(tty: &mut Tty, byte: u8) -> Result<(), isize> {
+/// Feed one byte to the line discipline; `Err(signo)` interrupts the read.
+fn feed(tty: &mut Tty, byte: u8) -> Result<(), usize> {
     match byte {
         b'\n' | b'\r' => {
             if tty.len < LINE_MAX {
@@ -171,9 +172,14 @@ fn feed(tty: &mut Tty, byte: u8) -> Result<(), isize> {
         INTR => {
             tty.len = 0;
             tty.ready = false;
-            return Err(EINTR);
+            return Err(SIGINT);
         }
-        QUIT | SUSP => {}
+        QUIT => {
+            tty.len = 0;
+            tty.ready = false;
+            return Err(SIGQUIT);
+        }
+        SUSP => {}
         _ => {
             if tty.len < LINE_MAX {
                 tty.buf[tty.len] = byte;

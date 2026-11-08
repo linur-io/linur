@@ -60,16 +60,21 @@ pub fn add_timer(expire_ms: usize, task: Arc<TaskControlBlock>) {
     timers.push(TimerCondVar { expire_ms, task });
 }
 
-pub fn remove_timer(task: Arc<TaskControlBlock>) {
+/// Drop `task` from the timer queue; true when it had a wake-up scheduled.
+pub fn remove_timer(task: Arc<TaskControlBlock>) -> bool {
     let mut timers = TIMERS.exclusive_access();
     let mut temp = BinaryHeap::<TimerCondVar>::new();
+    let mut found = false;
     for condvar in timers.drain() {
-        if Arc::as_ptr(&task) != Arc::as_ptr(&condvar.task) {
+        if Arc::as_ptr(&task) == Arc::as_ptr(&condvar.task) {
+            found = true;
+        } else {
             temp.push(condvar);
         }
     }
     timers.clear();
     timers.append(&mut temp);
+    found
 }
 
 pub fn check_timer() {

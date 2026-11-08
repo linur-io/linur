@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 use crate::Stat;
 use crate::errno;
+use crate::signal::SigAction;
 use core::arch::asm;
 
 const SYSCALL_GETCWD: usize = 17;
@@ -53,6 +54,9 @@ const SYSCALL_SPAWN: usize = 1040;
 const SYSCALL_TRACE: usize = 1041;
 const SYSCALL_SET_PRIORITY: usize = 1042;
 const SYSCALL_DUP2: usize = 1043;
+const SYSCALL_SIGACTION: usize = 1044;
+const SYSCALL_SGETMASK: usize = 1045;
+const SYSCALL_SSETMASK: usize = 1046;
 
 /// Enter the kernel and turn `-errno` into `-1` plus [`errno`].
 fn syscall(id: usize, args: [usize; 6]) -> isize {
@@ -216,8 +220,8 @@ pub fn sys_yield() -> isize {
     syscall(SYSCALL_YIELD, [0, 0, 0, 0, 0, 0])
 }
 
-pub fn sys_kill(pid: usize, signal: i32) -> isize {
-    syscall(SYSCALL_KILL, [pid, signal as usize, 0, 0, 0, 0])
+pub fn sys_kill(pid: usize, signal: usize) -> isize {
+    syscall(SYSCALL_KILL, [pid, signal, 0, 0, 0, 0])
 }
 
 pub fn sys_umask(mask: u32) -> isize {
@@ -326,6 +330,21 @@ pub fn sys_condvar_wait(condvar_id: usize, mutex_id: usize) -> isize {
 
 pub fn sys_spawn(path: &str) -> isize {
     syscall(SYSCALL_SPAWN, [path.as_ptr() as usize, 0, 0, 0, 0, 0])
+}
+
+pub fn sys_sigaction(signum: usize, act: *const SigAction, old: *mut SigAction) -> isize {
+    syscall(
+        SYSCALL_SIGACTION,
+        [signum, act as usize, old as usize, 0, 0, 0],
+    )
+}
+
+pub fn sys_sgetmask() -> isize {
+    syscall(SYSCALL_SGETMASK, [0; 6])
+}
+
+pub fn sys_ssetmask(mask: u32) -> isize {
+    syscall(SYSCALL_SSETMASK, [mask as usize, 0, 0, 0, 0, 0])
 }
 
 pub fn sys_trace(request: usize, id: usize, data: usize) -> isize {

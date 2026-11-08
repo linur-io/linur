@@ -5,7 +5,8 @@
 #[macro_use]
 extern crate user_lib;
 
-use user_lib::{SignalFlags, exec, fork, get_time, kill, waitpid, waitpid_nb};
+use user_lib::signal::SIGINT;
+use user_lib::{exec, fork, get_time, kill, waitpid, waitpid_nb};
 
 #[unsafe(no_mangle)]
 pub fn main(argc: usize, argv: &[&str]) -> i32 {
@@ -38,7 +39,7 @@ pub fn main(argc: usize, argv: &[&str]) -> i32 {
         }
         if !child_exited {
             println!("child has run for {}ms, kill it!", timeout_ms);
-            kill(pid, SignalFlags::SIGINT.bits());
+            kill(pid, SIGINT);
             assert_eq!(waitpid(pid, &mut exit_code) as usize, pid);
             println!("exit code of the child is {}", exit_code);
         }

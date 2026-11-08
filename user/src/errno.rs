@@ -27,8 +27,7 @@ pub const EPERM: i32 = 1;
 pub const ENOENT: i32 = 2;
 /// No such process or thread.
 pub const ESRCH: i32 = 3;
-/// Interrupted system call: the console read saw `^C`.
-#[allow(dead_code)] // observed once M3.2 installs a handler
+/// Interrupted system call: the console read saw `^C`, or a signal ended a sleep.
 pub const EINTR: i32 = 4;
 /// No such device or address: a special file has no driver.
 pub const ENXIO: i32 = 6;

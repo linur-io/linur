@@ -64,6 +64,9 @@ const SYSCALL_SPAWN: usize = 1040;
 const SYSCALL_TRACE: usize = 1041;
 const SYSCALL_SET_PRIORITY: usize = 1042;
 const SYSCALL_DUP2: usize = 1043;
+const SYSCALL_SIGACTION: usize = 1044;
+const SYSCALL_SGETMASK: usize = 1045;
+const SYSCALL_SSETMASK: usize = 1046;
 
 /// Run one syscall: number from a7, up to six arguments from a0-a5.
 ///
@@ -95,7 +98,7 @@ pub fn dispatch(syscall_id: usize, args: [usize; 6]) -> isize {
         SYSCALL_EXIT => sys_exit(args[0] as i32),
         SYSCALL_SLEEP => sys_sleep(args[0]),
         SYSCALL_YIELD => sys_yield(),
-        SYSCALL_KILL => sys_kill(args[0], args[1] as u32),
+        SYSCALL_KILL => sys_kill(args[0], args[1]),
         SYSCALL_UMASK => sys_umask(args[0] as u32),
         SYSCALL_GET_TIME => sys_get_time(),
         SYSCALL_GETPID => sys_getpid(),
@@ -126,6 +129,13 @@ pub fn dispatch(syscall_id: usize, args: [usize; 6]) -> isize {
         SYSCALL_TRACE => sys_trace(args[0], args[1], args[2]),
         SYSCALL_SET_PRIORITY => sys_set_priority(args[0] as isize),
         SYSCALL_DUP2 => sys_dup2(args[0], args[1]),
+        SYSCALL_SIGACTION => sys_sigaction(
+            args[0],
+            args[1] as *const crate::task::signal::SigAction,
+            args[2] as *mut crate::task::signal::SigAction,
+        ),
+        SYSCALL_SGETMASK => sys_sgetmask(),
+        SYSCALL_SSETMASK => sys_ssetmask(args[0] as u32),
         _ => ENOSYS,
     }
 }
