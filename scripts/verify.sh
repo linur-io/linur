@@ -21,7 +21,7 @@ else
     dir=verify
     test_app=1
 fi
-expected_tests=77
+expected_tests=80
 rm -rf "$dir"
 mkdir -p "$dir"
 
@@ -97,14 +97,35 @@ if [ "$mode" = suite ]; then
                 grep -aqF "junk$cr" "$dir/tty-serial.log"; then
                 tty_echo=pass
             fi
-            if grep -aqF 'Killed, SIGINT=2' "$dir/tty-serial.log" &&
-                grep -aqF 'Idle process exit with exit_code -2' "$dir/tty-serial.log"; then
+            if grep -aqF '[kernel] killed by signal 2' "$dir/tty-serial.log" &&
+                grep -aqF 'Idle process exit with exit_code 2' "$dir/tty-serial.log"; then
                 tty_sigint=pass
             fi
         fi
     fi
 fi
 
+# Signal delivery to a program blocked in a read (docs/kernel/signal.md §10): the
+# fed console is ^C then ^\, both interrupt the read with EINTR and both
+# handlers run, so the program exits 0 with its 2/2 marker.
+signal_exit=skipped
+signal_marker=skipped
+if [ "$mode" = suite ]; then
+    signal_exit=missing
+    signal_marker=fail
+    if [ "$build_user" = pass ] && [ "$build_kernel" = pass ]; then
+        printf '\003\034' >"$dir/sigint-input"
+        make -C os test TEST=sigint_test STDIN="$root/$dir/sigint-input" STDIN_DELAY=6 \
+            TEST_TIMEOUT=60 SERIAL_LOG="$root/$dir/sigint-serial.log" >"$dir/sigint-boot.log" 2>&1
+        if [ -f "$dir/sigint-serial.log.status" ]; then
+            signal_exit=$(cat "$dir/sigint-serial.log.status")
+        fi
+        if [ -f "$dir/sigint-serial.log" ] &&
+            grep -aqF 'sigint_test: 2/2 passed' "$dir/sigint-serial.log"; then
+            signal_marker=pass
+        fi
+    fi
+fi
 # M1.5 x86_64 boot path (docs/kernel/x86-boot.md): compile-only check, image build,
 # then boot. A pass is raw QEMU status 33 plus both serial markers. --negative
 # exercises the riscv64 bad boot only, so the x86 phases report skipped there.
@@ -214,6 +235,18 @@ if [ "$mode" = suite ]; then
             reason="$tty_reason"
         fi
     fi
+    signal_reason=""
+    if [ "$signal_exit" != 0 ]; then
+        signal_reason="signal boot exited $signal_exit (expected 0)"
+    elif [ "$signal_marker" != pass ]; then
+        signal_reason="sigint_test did not report 2/2 passed"
+    fi
+    if [ -n "$signal_reason" ]; then
+        verdict=fail
+        if [ -z "$reason" ]; then
+            reason="$signal_reason"
+        fi
+    fi
 fi
 
 if [ "$mode" = negative ]; then
@@ -284,6 +317,14 @@ cat >"$dir/report.json" <<EOF
     "echo": "$tty_echo",
     "sigint": "$tty_sigint"
   },
+  "signals": {
+    "app": "sigint_test",
+    "boot": {
+      "exit_code": "$signal_exit",
+      "expected": "0"
+    },
+    "marker": "$signal_marker"
+  },
   "tests": {
     "expected": $expected_tests,
     "reported": $reported,
@@ -306,6 +347,7 @@ EOF
     echo "x86_64: check $x86_check, image $x86_build, boot exit $x86_boot_exit, serial $x86_serial (expected 33)"
     echo "solo: sleep_simple exit $solo_exit, marker $solo_marker (expected 0)"
     echo "tty: tty_test exit $tty_exit, marker $tty_marker, echo $tty_echo, sigint $tty_sigint (expected exit 1)"
+    echo "signals: sigint_test exit $signal_exit, marker $signal_marker (expected exit 0)"
     echo "tests: $passed/$reported passed, $failed failed (expected $expected_tests)"
     if [ -n "$reason" ]; then
         echo "reason: $reason"

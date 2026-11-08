@@ -96,20 +96,26 @@ static SUCC_TESTS: &[(&str, &str, &str, &str, i32)] = &[
     ("disk_stress_test\0", "\0", "\0", "\0", 0),
     // M2.5: ELF loader, shebang and envp (docs/kernel/elf.md §7)
     ("elf_test\0", "\0", "\0", "\0", 0),
+    // M3.2: handlers, masks, the frame (docs/kernel/signal.md §10)
+    ("signal_test\0", "\0", "\0", "\0", 0),
+    ("sigkill_test\0", "\0", "\0", "\0", 0),
+    ("sigstop_test\0", "\0", "\0", "\0", 0),
 ];
 
+// Since M3.2 a signal death reports 0.11's exit code, `1 << (signo - 1)`
+// (docs/kernel/signal.md §2): SIGSEGV 1024, SIGILL 8, SIGABRT 32.
 static FAIL_TESTS: &[(&str, &str, &str, &str, i32)] = &[
-    ("stack_overflow\0", "\0", "\0", "\0", -11),
-    ("priv_csr\0", "\0", "\0", "\0", -4),
-    ("priv_inst\0", "\0", "\0", "\0", -4),
-    ("store_fault\0", "\0", "\0", "\0", -11),
-    ("until_timeout\0", "\0", "\0", "\0", -6),
-    ("adder\0", "\0", "\0", "\0", -6),
-    ("adder_simple_spin\0", "\0", "\0", "\0", -6),
-    ("adder_simple_yield\0", "\0", "\0", "\0", -6),
+    ("stack_overflow\0", "\0", "\0", "\0", 1024),
+    ("priv_csr\0", "\0", "\0", "\0", 8),
+    ("priv_inst\0", "\0", "\0", "\0", 8),
+    ("store_fault\0", "\0", "\0", "\0", 1024),
+    ("until_timeout\0", "\0", "\0", "\0", 32),
+    ("adder\0", "\0", "\0", "\0", 32),
+    ("adder_simple_spin\0", "\0", "\0", "\0", 32),
+    ("adder_simple_yield\0", "\0", "\0", "\0", 32),
     // M2.1: a bad mmap protection must fault on any access, not write
-    ("mmap1\0", "\0", "\0", "\0", -11),
-    ("mmap2\0", "\0", "\0", "\0", -11),
+    ("mmap1\0", "\0", "\0", "\0", 1024),
+    ("mmap2\0", "\0", "\0", "\0", 1024),
 ];
 
 use user_lib::{exec, fork, waitpid};
