@@ -11,8 +11,9 @@ extern crate user_lib;
 //   tty_test     reads stdin; booted alone with a fed console (docs/kernel/tty.md §8)
 //   infloop      never returns; it exists to test ^C once signals land (M3.2)
 //   initproc     the init process itself
-//   user_shell   interactive by design
 //   usertests    this runner
+//   the eight programs in /bin are covered by coreutils_test and the shell boot
+//   phase (docs/kernel/userland.md §9)
 //   ch5_exit0, ch5_exit1, ch5_getpid  spawned helpers of spawn0/spawn1 (M2.1)
 //   ch5_stride0-5                     spawned helpers of ch5_stride (M2.1)
 //   cloexec_child                     spawned helper of cloexec_test (M2.2)
@@ -21,7 +22,7 @@ extern crate user_lib;
 // item of TESTS : app_name(argv_0), argv_1, argv_2, argv_3, exit_code
 static SUCC_TESTS: &[(&str, &str, &str, &str, i32)] = &[
     ("filetest_simple\0", "\0", "\0", "\0", 0),
-    ("cat\0", "filea\0", "\0", "\0", 0),
+    ("/bin/cat\0", "filea\0", "\0", "\0", 0),
     ("cmdline_args\0", "1\0", "2\0", "3\0", 0),
     ("exit\0", "\0", "\0", "\0", 0),
     ("fantastic_text\0", "\0", "\0", "\0", 0),

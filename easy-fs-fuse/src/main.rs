@@ -17,6 +17,9 @@ fn main() {
 /// * `-s` is a directory of final app ELFs, one regular file per app. Each file
 ///   is packed under its own name, byte for byte: no renaming, no extension
 ///   surgery, and an unreadable file is an error rather than a silent skip.
+/// * `-s` may also hold the directories `bin` and `etc`; each is packed as a
+///   directory of the same name, one level deep
+///   (docs/kernel/userland.md §4).
 /// * `-t` is a different directory, which receives `fs.img`. It must not be the
 ///   stage directory, or the image could end up packed into itself.
 ///
@@ -26,6 +29,20 @@ fn main() {
 /// cargo's cache, and every later build restores the corrupted binary. The
 /// stage is a fresh directory of plain copies, so `TEST=1` can replace
 /// `initproc` there without touching `target/`.
+/// Pack one staged regular file into `dir` under its own name, byte for byte.
+fn pack_file(dir: &easy_fs::Inode, path: &Path) -> std::io::Result<()> {
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .expect("App name in the stage dir must be valid UTF-8");
+    // load app data from the staged copy, never from a cargo target dir
+    let mut all_data: Vec<u8> = Vec::new();
+    File::open(path)?.read_to_end(&mut all_data)?;
+    let inode = dir.create_file(name, 0o755, 0, 0).unwrap();
+    inode.write_at(0, all_data.as_slice());
+    Ok(())
+}
+
 fn easy_fs_pack() -> std::io::Result<()> {
     let matches = App::new("EasyFileSystem packer")
         .arg(
@@ -56,20 +73,24 @@ fn easy_fs_pack() -> std::io::Result<()> {
     let root_inode = Arc::new(EasyFileSystem::root_inode(&efs));
     for entry in read_dir(src_path)? {
         let entry = entry?;
-        if !entry.path().is_file() {
+        if entry.path().is_file() {
+            pack_file(&root_inode, &entry.path())?;
             continue;
         }
-        let name = entry
-            .file_name()
-            .into_string()
-            .expect("App name in the stage dir must be valid UTF-8");
-        // load app data from the staged copy, never from a cargo target dir
-        let mut all_data: Vec<u8> = Vec::new();
-        File::open(entry.path())?.read_to_end(&mut all_data)?;
-        // create a file in easy-fs
-        let inode = root_inode.create_file(name.as_str(), 0o755, 0, 0).unwrap();
-        // write data to easy-fs
-        inode.write_at(0, all_data.as_slice());
+        // The two directory names the image knows about; anything else is skipped.
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        if name != "bin" && name != "etc" {
+            continue;
+        }
+        let dir = root_inode.create_dir(&name, 0o755, 0, 0).unwrap();
+        for child in read_dir(entry.path())? {
+            let child = child?;
+            if child.path().is_file() {
+                pack_file(&dir, &child.path())?;
+            }
+        }
     }
     // the /dev device nodes of docs/kernel/perm.md §9
     let dev = root_inode.create_dir("dev", 0o755, 0, 0).unwrap();

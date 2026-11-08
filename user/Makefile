@@ -13,6 +13,13 @@ BINS := $(patsubst $(APP_DIR)/%.rs, $(TARGET_DIR)/%.bin, $(APPS))
 STAGE_DIR := build/stage
 FS_IMG := build/fs.img
 
+# The programs that live in /bin in the image, not in its root
+# (docs/kernel/userland.md §4).
+BIN_APPS := sh ls cat mkdir rm ln ps echo
+# Tracked files the image needs outside /bin; each is copied to the stage
+# path of the same name.
+ETC_FILES := etc/rc
+
 # Binutils straight from rustup's llvm-tools component; cargo-binutils is not needed.
 SYSROOT := $(shell rustc --print sysroot)
 HOST := $(shell rustc -vV | sed -n 's/^host: //p')
@@ -43,16 +50,24 @@ elf: preflight $(APPS)
 # and boots exactly that app as init, so a single failing test is reproducible.
 stage: elf
 	@rm -rf $(STAGE_DIR)
-	@mkdir -p $(STAGE_DIR)
+	@mkdir -p $(STAGE_DIR)/bin $(STAGE_DIR)/etc
 	@set -e; for elf in $(ELFS); do $(CP) $$elf $(STAGE_DIR)/; done
+	@set -e; for app in $(BIN_APPS); do mv $(STAGE_DIR)/$$app $(STAGE_DIR)/bin/; done
+	@set -e; for file in $(ETC_FILES); do $(CP) $$file $(STAGE_DIR)/$$file; done
 	@if [ "$(TEST)" = "1" ]; then \
 		$(CP) $(STAGE_DIR)/usertests $(STAGE_DIR)/initproc; \
 	elif [ -n "$(TEST)" ]; then \
-		if [ ! -f "$(STAGE_DIR)/$(TEST)" ]; then \
+		if [ ! -f "$(STAGE_DIR)/$(TEST)" ] && [ ! -f "$(STAGE_DIR)/bin/$(TEST)" ]; then \
 			echo "error: TEST=$(TEST) is not a program in $(APP_DIR)" >&2; \
 			exit 1; \
 		fi; \
-		$(CP) $(STAGE_DIR)/$(TEST) $(STAGE_DIR)/initproc; \
+		if [ "$(TEST)" != "initproc" ]; then \
+			if [ -f "$(STAGE_DIR)/bin/$(TEST)" ]; then \
+				$(CP) $(STAGE_DIR)/bin/$(TEST) $(STAGE_DIR)/initproc; \
+			else \
+				$(CP) $(STAGE_DIR)/$(TEST) $(STAGE_DIR)/initproc; \
+			fi; \
+		fi; \
 	fi
 
 binary: elf

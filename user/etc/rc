@@ -1,0 +1,6 @@
+#!/bin/sh
+# boot script
+echo rc: boot
+mkdir /tmp
+cd /tmp
+ls

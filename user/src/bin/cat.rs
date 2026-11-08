@@ -2,28 +2,48 @@
 #![no_std]
 #![no_main]
 
-#[macro_use]
-extern crate user_lib;
-extern crate alloc;
+//! `cat [file...]`: copy each file to fd 1, or fd 0 when there is no argument
+//! (docs/kernel/userland.md §7).
 
-use user_lib::{OpenFlags, close, open, read};
+extern crate user_lib;
+
+use user_lib::console::fprintf;
+use user_lib::{OpenFlags, close, open, read, write};
+
+/// Copy descriptor `fd` to fd 1; returns false on a read or write error.
+fn copy(fd: usize) -> bool {
+    let mut buffer = [0u8; 512];
+    loop {
+        let len = read(fd, &mut buffer);
+        if len < 0 {
+            return false;
+        }
+        if len == 0 {
+            return true;
+        }
+        if write(1, &buffer[..len as usize]) < 0 {
+            return false;
+        }
+    }
+}
 
 #[unsafe(no_mangle)]
 pub fn main(argc: usize, argv: &[&str]) -> i32 {
-    assert!(argc == 2);
-    let fd = open(argv[1], OpenFlags::RDONLY, 0);
-    if fd == -1 {
-        panic!("Error occured when opening file");
+    if argc == 1 {
+        return if copy(0) { 0 } else { 1 };
     }
-    let fd = fd as usize;
-    let mut buf = [0u8; 256];
-    loop {
-        let size = read(fd, &mut buf) as usize;
-        if size == 0 {
-            break;
+    let mut status = 0;
+    for path in &argv[1..] {
+        let fd = open(path, OpenFlags::RDONLY, 0);
+        if fd < 0 {
+            fprintf(2, format_args!("cat: {}: no such file\n", path));
+            status = 1;
+            continue;
         }
-        print!("{}", core::str::from_utf8(&buf[..size]).unwrap());
+        if !copy(fd as usize) {
+            status = 1;
+        }
+        close(fd as usize);
     }
-    close(fd);
-    0
+    status
 }

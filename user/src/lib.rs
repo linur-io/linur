@@ -19,6 +19,7 @@ macro_rules! linker_symbol_addr {
 pub mod console;
 mod errno;
 mod lang_items;
+pub mod parse;
 pub mod signal;
 mod syscall;
 
