@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#![no_std]
+#![no_main]
+
+//! The coreutils of docs/kernel/userland.md §9: each program runs in a child
+//! with its output redirected to a file, and the file is compared byte for
+//! byte. No case needs console input.
+
+extern crate alloc;
+
+#[macro_use]
+extern crate user_lib;
+
+use alloc::vec::Vec;
+use user_lib::console::fprintf;
+use user_lib::{OpenFlags, close, fork, open, read, unlink, waitpid};
+
+const NAME: &str = "coreutils_test";
+
+struct Tally {
+    passed: usize,
+    total: usize,
+}
+
+impl Tally {
+    const fn new() -> Self {
+        Self {
+            passed: 0,
+            total: 0,
+        }
+    }
+
+    fn check(&mut self, case: &str, ok: bool) {
+        self.total += 1;
+        if ok {
+            self.passed += 1;
+        } else {
+            println!("{}: FAIL {}", NAME, case);
+        }
+    }
+
+    fn result(&self) -> i32 {
+        println!("{}: {}/{} passed", NAME, self.passed, self.total);
+        if self.passed == self.total { 0 } else { 1 }
+    }
+}
+
+/// Run `path` with `args`, stdout redirected to `output`; returns its exit code.
+fn run(path: &str, args: &[&str], output: &str) -> i32 {
+    let pid = fork();
+    if pid == 0 {
+        let mut out_path = Vec::new();
+        out_path.extend_from_slice(output.as_bytes());
+        out_path.push(0);
+        let fd = open(
+            core::str::from_utf8(&out_path).unwrap(),
+            OpenFlags::CREATE | OpenFlags::WRONLY | OpenFlags::TRUNC,
+            0o666,
+        );
+        if fd >= 0 {
+            close(1);
+            user_lib::dup(fd as usize);
+            close(fd as usize);
+        }
+        // Every string the kernel reads is a C string, so the program path
+        // carries its NUL; the arguments already do.
+        let mut c_path = Vec::new();
+        c_path.extend_from_slice(path.as_bytes());
+        c_path.push(0);
+        let mut pointers: Vec<*const u8> = args.iter().map(|arg| arg.as_ptr()).collect();
+        pointers.push(core::ptr::null());
+        user_lib::exec(core::str::from_utf8(&c_path).unwrap(), pointers.as_slice());
+        user_lib::exit(127);
+    }
+    let mut status = 0;
+    waitpid(pid as usize, &mut status);
+    status
+}
+
+/// The whole file at `path`, or an empty vector when it does not open.
+fn slurp(path: &str) -> Vec<u8> {
+    let mut c_path = Vec::new();
+    c_path.extend_from_slice(path.as_bytes());
+    c_path.push(0);
+    let fd = open(core::str::from_utf8(&c_path).unwrap(), OpenFlags::RDONLY, 0);
+    if fd < 0 {
+        return Vec::new();
+    }
+    let fd = fd as usize;
+    let mut data = Vec::new();
+    let mut buffer = [0u8; 512];
+    loop {
+        let len = read(fd, &mut buffer);
+        if len <= 0 {
+            break;
+        }
+        data.extend_from_slice(&buffer[..len as usize]);
+    }
+    close(fd);
+    data
+}
+
+/// Whether the lines of `data` hold `name` on its own line.
+fn has_line(data: &[u8], name: &str) -> bool {
+    core::str::from_utf8(data)
+        .map(|text| text.lines().any(|line| line == name))
+        .unwrap_or(false)
+}
+
+#[unsafe(no_mangle)]
+pub fn main() -> i32 {
+    let mut tally = Tally::new();
+
+    // echo
+    run("/bin/echo", &["echo\0", "a\0", "b\0"], "echo.out");
+    tally.check("echo joins its arguments", slurp("echo.out") == b"a b\n");
+
+    // ls skips the dot entries
+    run("/bin/ls", &["ls\0", "/dev\0"], "ls.out");
+    let listing = slurp("ls.out");
+    tally.check(
+        "ls lists the devices",
+        has_line(&listing, "console") && has_line(&listing, "null") && has_line(&listing, "zero"),
+    );
+    tally.check(
+        "ls skips . and ..",
+        !has_line(&listing, ".") && !has_line(&listing, ".."),
+    );
+
+    // cat
+    run("/bin/cat", &["cat\0", "/etc/rc\0"], "cat.out");
+    tally.check("cat copies the file", slurp("cat.out") == slurp("/etc/rc"));
+
+    // mkdir: /tmp belongs to /etc/rc, so this case creates its own directory
+    // in the root and looks for it there.
+    run("/bin/mkdir", &["mkdir\0", "/t\0"], "mkdir.out");
+    run("/bin/ls", &["ls\0", "/\0"], "root.out");
+    tally.check(
+        "mkdir creates the directory",
+        has_line(&slurp("root.out"), "t"),
+    );
+
+    // ln
+    run("/bin/ln", &["ln\0", "/etc/rc\0", "/r\0"], "ln.out");
+    run("/bin/cat", &["cat\0", "/r\0"], "link.out");
+    tally.check("ln links the file", slurp("link.out") == slurp("/etc/rc"));
+
+    // rm
+    run("/bin/rm", &["rm\0", "/r\0"], "rm.out");
+    tally.check(
+        "rm removes the file",
+        run("/bin/cat", &["cat\0", "/r\0"], "gone.out") != 0,
+    );
+
+    // ps
+    run("/bin/ps", &["ps\0"], "ps.out");
+    let table = slurp("ps.out");
+    let first_line = core::str::from_utf8(&table)
+        .ok()
+        .and_then(|text| text.lines().next())
+        .unwrap_or("");
+    tally.check("ps prints its header", first_line == "PID PPID STATE NAME");
+    tally.check(
+        "ps names the child",
+        core::str::from_utf8(&table)
+            .map(|text| text.lines().any(|line| line.ends_with(" ps")))
+            .unwrap_or(false),
+    );
+
+    // Leave the image as it was found.
+    user_lib::unlink("/t\0");
+    for name in [
+        "echo.out",
+        "ls.out",
+        "cat.out",
+        "mkdir.out",
+        "root.out",
+        "ln.out",
+        "link.out",
+        "rm.out",
+        "gone.out",
+        "ps.out",
+    ] {
+        let mut path = Vec::new();
+        path.extend_from_slice(name.as_bytes());
+        path.push(0);
+        unlink(core::str::from_utf8(&path).unwrap());
+    }
+    let _ = fprintf;
+    tally.result()
+}

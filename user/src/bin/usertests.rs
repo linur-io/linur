@@ -101,6 +101,8 @@ static SUCC_TESTS: &[(&str, &str, &str, &str, i32)] = &[
     ("signal_test\0", "\0", "\0", "\0", 0),
     ("sigkill_test\0", "\0", "\0", "\0", 0),
     ("sigstop_test\0", "\0", "\0", "\0", 0),
+    // M3.3: the coreutils (docs/kernel/userland.md §9)
+    ("coreutils_test\0", "\0", "\0", "\0", 0),
 ];
 
 // Since M3.2 a signal death reports 0.11's exit code, `1 << (signo - 1)`

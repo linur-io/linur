@@ -21,7 +21,7 @@ else
     dir=verify
     test_app=1
 fi
-expected_tests=80
+expected_tests=81
 rm -rf "$dir"
 mkdir -p "$dir"
 
@@ -159,6 +159,46 @@ if [ "$mode" = suite ]; then
     fi
 fi
 
+# The shell (docs/kernel/userland.md §9): the image boots initproc, which runs
+# /etc/rc and then the console shell. The fed lines exercise a builtin, the
+# coreutils and the process table; `exit 7` ends the shell, init prints the
+# status and exits with it, and QEMU reports 1.
+shell_exit=skipped
+shell_marker=skipped
+shell_rc=skipped
+shell_cd=skipped
+shell_ps=skipped
+if [ "$mode" = suite ]; then
+    shell_exit=missing
+    shell_marker=fail
+    shell_rc=fail
+    shell_cd=fail
+    shell_ps=fail
+    if [ "$build_user" = pass ] && [ "$build_kernel" = pass ]; then
+        printf 'echo hello\nls /dev\ncd /dev\nls\nps\nexit 7\n' >"$dir/shell-input"
+        make -C os test TEST=initproc STDIN="$root/$dir/shell-input" STDIN_DELAY=6 \
+            TEST_TIMEOUT=120 SERIAL_LOG="$root/$dir/shell-serial.log" >"$dir/shell-boot.log" 2>&1
+        if [ -f "$dir/shell-serial.log.status" ]; then
+            shell_exit=$(cat "$dir/shell-serial.log.status")
+        fi
+        if [ -f "$dir/shell-serial.log" ]; then
+            grep -aqF 'init: shell exited 7' "$dir/shell-serial.log" && shell_marker=pass
+            grep -aqF 'rc: boot' "$dir/shell-serial.log" && shell_rc=pass
+            # The first command ran, and no command failed to exec.
+            if grep -aqF 'sh: ' "$dir/shell-serial.log"; then
+                shell_cd=fail
+            elif grep -aqF 'hello' "$dir/shell-serial.log"; then
+                shell_cd=pass
+            fi
+            # The table header plus the shell's own row.
+            if grep -aqF 'PID PPID STATE NAME' "$dir/shell-serial.log" &&
+                grep -aqE 'sh$' "$dir/shell-serial.log"; then
+                shell_ps=pass
+            fi
+        fi
+    fi
+fi
+
 log="$dir/serial.log"
 reported=0
 failed=0
@@ -235,6 +275,24 @@ if [ "$mode" = suite ]; then
             reason="$tty_reason"
         fi
     fi
+    shell_reason=""
+    if [ "$shell_exit" != 1 ]; then
+        shell_reason="shell boot exited $shell_exit (expected 1)"
+    elif [ "$shell_marker" != pass ]; then
+        shell_reason="init did not report the shell's exit status 7"
+    elif [ "$shell_rc" != pass ]; then
+        shell_reason="/etc/rc did not run"
+    elif [ "$shell_cd" != pass ]; then
+        shell_reason="the shell ran no command or reported an error"
+    elif [ "$shell_ps" != pass ]; then
+        shell_reason="ps printed no process table"
+    fi
+    if [ -n "$shell_reason" ]; then
+        verdict=fail
+        if [ -z "$reason" ]; then
+            reason="$shell_reason"
+        fi
+    fi
     signal_reason=""
     if [ "$signal_exit" != 0 ]; then
         signal_reason="signal boot exited $signal_exit (expected 0)"
@@ -274,7 +332,7 @@ fi
 
 cat >"$dir/report.json" <<EOF
 {
-  "schema": 2,
+  "schema": 3,
   "mode": "$mode",
   "commit": "$commit",
   "dirty": $dirty,
@@ -325,6 +383,17 @@ cat >"$dir/report.json" <<EOF
     },
     "marker": "$signal_marker"
   },
+  "shell": {
+    "app": "initproc",
+    "boot": {
+      "exit_code": "$shell_exit",
+      "expected": "1"
+    },
+    "marker": "$shell_marker",
+    "rc": "$shell_rc",
+    "command": "$shell_cd",
+    "ps": "$shell_ps"
+  },
   "tests": {
     "expected": $expected_tests,
     "reported": $reported,
@@ -348,6 +417,7 @@ EOF
     echo "solo: sleep_simple exit $solo_exit, marker $solo_marker (expected 0)"
     echo "tty: tty_test exit $tty_exit, marker $tty_marker, echo $tty_echo, sigint $tty_sigint (expected exit 1)"
     echo "signals: sigint_test exit $signal_exit, marker $signal_marker (expected exit 0)"
+    echo "shell: initproc exit $shell_exit, marker $shell_marker, rc $shell_rc, command $shell_cd, ps $shell_ps (expected exit 1)"
     echo "tests: $passed/$reported passed, $failed failed (expected $expected_tests)"
     if [ -n "$reason" ]; then
         echo "reason: $reason"
