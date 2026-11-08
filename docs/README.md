@@ -16,6 +16,7 @@ updating those citations in the same commit (`writing.md`).
 | `kernel/vfs.md` | reference | VFS objects, the path walk, the fd table, open semantics | changing the filesystem interface |
 | `kernel/perm.md` | reference | credentials, the permission predicate, mounts, `/dev`, `struct stat` | changing permission checks or metadata |
 | `kernel/tty.md` | reference | the device table, the NS16550A UART, the console tty and its line discipline | changing a device node or console input/output |
+| `kernel/signal.md` | reference | signal numbers, the pending/blocked words, delivery, the handler frame, `SIGKILL`/`SIGSTOP` | changing signal delivery or a handler |
 | `kernel/elf.md` | reference | the ELF loader, `envp`, `#!` scripts | changing `exec` |
 | `kernel/fs.md` | reference | the `fs/` submodule and `linur-io/fs` | touching the filesystem crate |
 | `kernel/hal.md` | reference | the `hal` traits | adding a platform capability |
