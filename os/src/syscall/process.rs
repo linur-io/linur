@@ -6,8 +6,8 @@ use crate::mm::{copy_from_user, copy_to_user, translated_str};
 use crate::task::ProcessControlBlock;
 use crate::task::signal::{SIGCONT, SIGKILL, SigAction, catchable, valid};
 use crate::task::{
-    current_process, current_task, current_user_token, exit_current_and_run_next, pid2process,
-    suspend_current_and_run_next, syscall_count, wakeup_task,
+    current_process, current_task, current_user_token, exit_current_and_run_next, pid_processes,
+    pid2process, suspend_current_and_run_next, syscall_count, wakeup_task,
 };
 use crate::timer::get_time_ms;
 use crate::timer::remove_timer;
@@ -145,6 +145,11 @@ fn exec_image(
 }
 
 /// Replace the current image; returns `argc`, which becomes the child's a0.
+/// The program name of a path, for the process table (docs/kernel/userland.md §3).
+fn basename(path: &str) -> String {
+    String::from(path.rsplit('/').next().unwrap_or(path))
+}
+
 pub fn sys_exec(path: *const u8, args: *const usize, envp: *const usize) -> isize {
     let token = current_user_token();
     let path = match translated_str(token, path) {
@@ -169,6 +174,8 @@ pub fn sys_exec(path: *const u8, args: *const usize, envp: *const usize) -> isiz
     // The image is resolved against the working directory, like every path.
     let cwd = current_process().inner_exclusive_access().cwd.clone();
     let cred = Cred::current();
+    // The name the process takes once the image is installed (docs/kernel/userland.md §3).
+    let name = basename(&path);
     let (image, args) = match exec_image(&cwd, cred, path, args_vec) {
         Ok(image) => image,
         Err(e) => return e,
@@ -183,6 +190,7 @@ pub fn sys_exec(path: *const u8, args: *const usize, envp: *const usize) -> isiz
     if !process.exec(&image, args, envs) {
         return ENOEXEC;
     }
+    process.set_name(&name);
     // return argc because cx.x[10] will be covered with it later
     argc as isize
 }
@@ -197,6 +205,7 @@ pub fn sys_spawn(path: *const u8) -> isize {
     };
     let cwd = current_process().inner_exclusive_access().cwd.clone();
     let cred = Cred::current();
+    let name = basename(&path);
     let argv = alloc::vec![path.clone()];
     let (image, _) = match exec_image(&cwd, cred, path, argv) {
         Ok(image) => image,
@@ -205,6 +214,7 @@ pub fn sys_spawn(path: *const u8) -> isize {
     let Some(child) = current_process().spawn(&image) else {
         return ENOEXEC;
     };
+    child.set_name(&name);
     child.getpid() as isize
 }
 
@@ -369,4 +379,33 @@ pub fn sys_ssetmask(mask: u32) -> isize {
         .inner_exclusive_access()
         .signals
         .set_blocked(mask) as isize
+}
+/// The process table, at most `max` rows in pid order (docs/kernel/userland.md §2).
+pub fn sys_getprocinfo(buf: *mut u8, max: usize) -> isize {
+    if max == 0 {
+        return 0;
+    }
+    // Build the snapshot before touching user memory, so a bad address changes
+    // nothing and the rows are all from the same moment.
+    let rows: Vec<[u8; 28]> = pid_processes()
+        .iter()
+        .take(max)
+        .map(|process| {
+            let info = process.procinfo();
+            let mut row = [0u8; 28];
+            row[..4].copy_from_slice(&info.pid.to_ne_bytes());
+            row[4..8].copy_from_slice(&info.ppid.to_ne_bytes());
+            row[8..12].copy_from_slice(&info.state.to_ne_bytes());
+            row[12..].copy_from_slice(&info.name);
+            row
+        })
+        .collect();
+    let token = current_user_token();
+    for (index, row) in rows.iter().enumerate() {
+        let address = buf as usize + index * 28;
+        if let Err(e) = copy_to_user(token, address as *mut u8, row) {
+            return e;
+        }
+    }
+    rows.len() as isize
 }

@@ -2,7 +2,7 @@
 use super::TaskControlBlock;
 use super::id::RecycleAllocator;
 use super::manager::insert_into_pid2process;
-use super::{PidHandle, pid_alloc};
+use super::{PidHandle, TaskStatus, pid_alloc};
 use super::{SignalState, add_task};
 use crate::config::USER_STACK_SIZE;
 use crate::drivers::tty::TtyFile;
@@ -16,6 +16,17 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::cell::RefMut;
 
+/// One row of the process table (docs/kernel/userland.md §2).
+#[repr(C)]
+pub struct ProcInfo {
+    pub pid: u32,
+    pub ppid: u32,
+    /// The state letter: b'R', b'S', b'T' or b'Z'.
+    pub state: u32,
+    /// The process name, NUL-padded.
+    pub name: [u8; 16],
+}
+
 pub struct ProcessControlBlock {
     // immutable
     pub pid: PidHandle,
@@ -25,6 +36,8 @@ pub struct ProcessControlBlock {
 
 pub struct ProcessControlBlockInner {
     pub is_zombie: bool,
+    /// The program name `ps` reports, NUL-padded (docs/kernel/userland.md §3).
+    pub name: [u8; 16],
     pub memory_set: MemorySet,
     pub parent: Option<Weak<ProcessControlBlock>>,
     pub children: Vec<Arc<ProcessControlBlock>>,
@@ -200,7 +213,9 @@ impl ProcessControlBlock {
 
     /// The init process image is expected to be valid.
     pub fn new(elf_data: &[u8]) -> Arc<Self> {
-        Self::try_new(elf_data).expect("init process image is not a valid ELF")
+        let process = Self::try_new(elf_data).expect("init process image is not a valid ELF");
+        process.set_name("initproc");
+        process
     }
 
     /// Build a process from a fresh image, or `None` when the image does not
@@ -215,6 +230,7 @@ impl ProcessControlBlock {
             inner: unsafe {
                 UPSafeCell::new(ProcessControlBlockInner {
                     is_zombie: false,
+                    name: [0; 16],
                     memory_set,
                     parent: None,
                     children: Vec::new(),
@@ -386,6 +402,7 @@ impl ProcessControlBlock {
             inner: unsafe {
                 UPSafeCell::new(ProcessControlBlockInner {
                     is_zombie: false,
+                    name: parent.name,
                     memory_set,
                     parent: Some(Arc::downgrade(self)),
                     children: Vec::new(),
@@ -440,5 +457,44 @@ impl ProcessControlBlock {
 
     pub fn getpid(&self) -> usize {
         self.pid.0
+    }
+
+    /// Name this process after the program it runs (docs/kernel/userland.md §3).
+    pub fn set_name(&self, path: &str) {
+        let base = path.rsplit('/').next().unwrap_or(path);
+        let mut name = [0u8; 16];
+        let len = base.len().min(15);
+        name[..len].copy_from_slice(&base.as_bytes()[..len]);
+        self.inner_exclusive_access().name = name;
+    }
+
+    /// This process's row of the process table (docs/kernel/userland.md §2).
+    pub fn procinfo(&self) -> ProcInfo {
+        let inner = self.inner_exclusive_access();
+        // The zombie and stopped conditions are process-wide, so they win over
+        // the main thread's scheduling state.
+        let state = if inner.is_zombie {
+            b'Z'
+        } else if inner.signals.stopped {
+            b'T'
+        } else {
+            let task = inner.tasks.first().and_then(|task| task.as_ref());
+            let status = task.map(|task| task.inner_exclusive_access().task_status);
+            match status {
+                Some(TaskStatus::Blocked) => b'S',
+                _ => b'R',
+            }
+        };
+        let ppid = inner
+            .parent
+            .as_ref()
+            .and_then(|parent| parent.upgrade())
+            .map_or(0, |parent| parent.getpid());
+        ProcInfo {
+            pid: self.pid.0 as u32,
+            ppid: ppid as u32,
+            state: state as u32,
+            name: inner.name,
+        }
     }
 }

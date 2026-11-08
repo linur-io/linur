@@ -67,6 +67,7 @@ const SYSCALL_DUP2: usize = 1043;
 const SYSCALL_SIGACTION: usize = 1044;
 const SYSCALL_SGETMASK: usize = 1045;
 const SYSCALL_SSETMASK: usize = 1046;
+const SYSCALL_GETPROCINFO: usize = 1047;
 
 /// Run one syscall: number from a7, up to six arguments from a0-a5.
 ///
@@ -136,6 +137,7 @@ pub fn dispatch(syscall_id: usize, args: [usize; 6]) -> isize {
         ),
         SYSCALL_SGETMASK => sys_sgetmask(),
         SYSCALL_SSETMASK => sys_ssetmask(args[0] as u32),
+        SYSCALL_GETPROCINFO => sys_getprocinfo(args[0] as *mut u8, args[1]),
         _ => ENOSYS,
     }
 }

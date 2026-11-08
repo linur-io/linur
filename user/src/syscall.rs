@@ -57,6 +57,7 @@ const SYSCALL_DUP2: usize = 1043;
 const SYSCALL_SIGACTION: usize = 1044;
 const SYSCALL_SGETMASK: usize = 1045;
 const SYSCALL_SSETMASK: usize = 1046;
+const SYSCALL_GETPROCINFO: usize = 1047;
 
 /// Enter the kernel and turn `-errno` into `-1` plus [`errno`].
 fn syscall(id: usize, args: [usize; 6]) -> isize {
@@ -345,6 +346,10 @@ pub fn sys_sgetmask() -> isize {
 
 pub fn sys_ssetmask(mask: u32) -> isize {
     syscall(SYSCALL_SSETMASK, [mask as usize, 0, 0, 0, 0, 0])
+}
+
+pub fn sys_getprocinfo(buf: *mut u8, max: usize) -> isize {
+    syscall(SYSCALL_GETPROCINFO, [buf as usize, max, 0, 0, 0, 0])
 }
 
 pub fn sys_trace(request: usize, id: usize, data: usize) -> isize {

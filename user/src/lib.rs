@@ -204,6 +204,31 @@ pub struct Stat {
     pub unused5: u32,
 }
 
+/// One row of the process table (docs/kernel/userland.md §2).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ProcInfo {
+    pub pid: u32,
+    pub ppid: u32,
+    /// The state letter: `b'R'`, `b'S'`, `b'T'` or `b'Z'`.
+    pub state: u32,
+    /// The process name, NUL-padded.
+    pub name: [u8; 16],
+}
+
+impl ProcInfo {
+    /// The name without its NUL padding.
+    pub fn name_str(&self) -> &str {
+        let len = self.name.iter().position(|&b| b == 0).unwrap_or(16);
+        core::str::from_utf8(&self.name[..len]).unwrap_or("")
+    }
+}
+
+/// Fill `buf` with the process table and return the number of rows written.
+pub fn getprocinfo(buf: &mut [ProcInfo]) -> isize {
+    sys_getprocinfo(buf.as_mut_ptr() as *mut u8, buf.len())
+}
+
 /// One entry parsed out of a `getdents` buffer.
 pub struct DirEntryInfo {
     pub ino: u64,
