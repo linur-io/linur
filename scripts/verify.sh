@@ -182,7 +182,7 @@ if [ "$mode" = suite ]; then
     shell_cd=fail
     shell_ps=fail
     if [ "$build_user" = pass ] && [ "$build_kernel" = pass ]; then
-        printf 'echo hello\nls /dev\ncd /dev\nls\nps\nexit 7\n' >"$dir/shell-input"
+        printf 'echo hello\nls /dev\ncd /dev\nls\necho pipe-ok | cat | cat\nps\nexit 7\n' >"$dir/shell-input"
         make -C os test TEST= STDIN="$root/$dir/shell-input" STDIN_DELAY=6 \
             TEST_TIMEOUT=120 SERIAL_LOG="$root/$dir/shell-serial.log" >"$dir/shell-boot.log" 2>&1
         if [ -f "$dir/shell-serial.log.status" ]; then
@@ -195,6 +195,7 @@ if [ "$mode" = suite ]; then
             if grep -aqF '/ $ echo hello' "$dir/shell-serial.log" &&
                 grep -aqF '/dev $ ls' "$dir/shell-serial.log" &&
                 grep -aqxF 'hello' "$dir/shell-serial.log" &&
+                grep -aqxF 'pipe-ok' "$dir/shell-serial.log" &&
                 ! grep -aqxF 'echo hello' "$dir/shell-serial.log" &&
                 ! grep -aqF 'sh: ' "$dir/shell-serial.log"; then
                 shell_cd=pass

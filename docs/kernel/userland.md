@@ -153,8 +153,9 @@ Everything else the shell and the coreutils need already exists: `open`,
 
 1. A line is split on `;` into commands, left to right. A line whose first
    non-space byte is `#` is a comment; an empty line is skipped.
-2. Each command is split on `|` into a pipeline. The shell waits for every
-   stage before reading the next command.
+2. Each command is split on `|` into a pipeline. Each child connects its
+   input and output and closes the original pipe descriptors before `exec`.
+   The shell waits for every stage before reading the next command.
 3. Within a stage, the tokens `<` and `>` take the following token as a path;
    every other token is an argument, and the first is the command. There is no
    quoting, so an argument cannot contain a space.

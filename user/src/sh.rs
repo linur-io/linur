@@ -16,7 +16,7 @@ use alloc::vec::Vec;
 use user_lib::console::{fprintf, getchar};
 use user_lib::parse::atoi;
 use user_lib::signal::{SIGINT, signal};
-use user_lib::{OpenFlags, close, dup, errno, exec, fork, getcwd, open, pipe, read, waitpid};
+use user_lib::{OpenFlags, close, dup2, errno, exec, fork, getcwd, open, pipe, read, waitpid};
 
 const ENOENT: i32 = 2;
 
@@ -60,14 +60,15 @@ impl Stage {
 
 /// Replace descriptor `target` with `fd`, then close the original.
 fn redirect(fd: usize, target: usize) {
-    close(target);
-    dup(fd);
-    close(fd);
+    dup2(fd, target);
+    if fd != target {
+        close(fd);
+    }
 }
 
 /// Run one stage in a forked child; returns the child's pid, or `-1` when the
 /// redirection or the program could not be set up (the message is printed here).
-fn spawn_stage(stage: &Stage, stdin_fd: Option<usize>, stdout_fd: Option<usize>) -> isize {
+fn spawn_stage(stage: &Stage, index: usize, pipes: &[[usize; 2]]) -> isize {
     let pid = fork();
     if pid != 0 {
         return pid;
@@ -82,8 +83,8 @@ fn spawn_stage(stage: &Stage, stdin_fd: Option<usize>, stdout_fd: Option<usize>)
             return -1;
         }
         redirect(fd as usize, 0);
-    } else if let Some(fd) = stdin_fd {
-        redirect(fd, 0);
+    } else if index > 0 {
+        dup2(pipes[index - 1][0], 0);
     }
     if let Some(path) = stage.output.as_ref() {
         let fd = open(
@@ -99,8 +100,12 @@ fn spawn_stage(stage: &Stage, stdin_fd: Option<usize>, stdout_fd: Option<usize>)
             return -1;
         }
         redirect(fd as usize, 1);
-    } else if let Some(fd) = stdout_fd {
-        redirect(fd, 1);
+    } else if let Some([_, fd]) = pipes.get(index) {
+        dup2(*fd, 1);
+    }
+    for &[read_end, write_end] in pipes {
+        close(read_end);
+        close(write_end);
     }
     // The name to run: `/bin/<name>` first, then the token as it stands.
     let name = stage.argv[0].as_str();
@@ -141,13 +146,7 @@ fn run(command: &str) {
     }
     let mut children: Vec<isize> = Vec::new();
     for (index, stage) in stages.iter().enumerate() {
-        let stdin_fd = if index == 0 {
-            None
-        } else {
-            Some(pipes[index - 1][0])
-        };
-        let stdout_fd = pipes.get(index).map(|fds| fds[1]);
-        let pid = spawn_stage(stage, stdin_fd, stdout_fd);
+        let pid = spawn_stage(stage, index, &pipes);
         if pid != 0 {
             children.push(pid);
         }
