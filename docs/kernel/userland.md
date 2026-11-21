@@ -7,7 +7,8 @@ Status: interface contract for M3.3. Read with `spec/02` (M3.3), `spec/01` §4,
 
 M3.3 turns the 55 test programs into a system someone can use: an image with a
 `/bin` directory, a shell that runs commands from the console or from a script,
-coreutils, and one extension call that lets `ps` read the process table. The test programs stay where they are and stay in `usertests`.
+coreutils, and one extension call that lets `ps` read the process table. Test
+programs remain in `usertests` and are packaged in test images.
 
 ## 1. Scope
 
@@ -265,9 +266,8 @@ again.
 ## 9. Tests
 
 `user/src/bin/coreutils_test.rs` joins `usertests`, which becomes 81 cases. It
-runs each program through `fork` + `exec` with its stdout redirected to a file
-in the image, then opens that file and compares the bytes, so it needs no
-console input:
+runs each program through `fork` + `exec` and checks its exit status, captured
+output or effects on files. It needs no console input:
 
 | case | check |
 |---|---|
@@ -281,8 +281,8 @@ console input:
 | `cp /cp-src /t/` | copies bytes to `/t/cp-src` without changing the source |
 | `cp /cp-src /cp-link` where the paths share an inode | exits nonzero and preserves the source |
 | `mv /mv-src /t` | replaces `/t/mv-src` and removes `/mv-src` |
-| `ln /etc/rc /tmp/r` then `cat /tmp/r` | the output equals `/etc/rc` |
-| `rm /tmp/r` then `cat /tmp/r` | `cat` exits non-zero |
+| `ln /etc/rc /r` then `cat /r` | the output equals `/etc/rc` |
+| `rm /r` then `cat /r` | `cat` exits nonzero |
 | `ps` | the first line is `PID PPID STATE NAME` and a later line names `sh` |
 
 The `usertests` row for `cat` names `/bin/cat`. `count_lines`, `user_shell`,
@@ -298,15 +298,17 @@ echo hello
 ls /dev
 cd /dev
 ls
+echo pipe-ok | cat | cat
+cat < /missing
 ps
 exit 7
 ```
 
-The phase asserts QEMU status 1, the marker `init: shell exited 7`, the
-`rc: boot` line from `/etc/rc`, `hello` from the first command, the three
-`/dev` names both before and after `cd`, the `ps` header, and that `ps` named
-`sh`. `verify/report.json` gains a `shell` object beside `signals`, and
-`schema` becomes 3. `--negative` skips the phase, like the other extra boots.
+The phase checks QEMU status 1, `init: shell exited 7`, `rc: boot`, and
+prompts before and after `cd`. It checks the `hello` and `pipe-ok` output
+lines, single input echo, one failed redirection diagnostic, and one `sh` row
+in the `ps` output. `verify/report.json` records the results in its `shell`
+object. `--negative` skips this phase.
 
 ## 10. Deliberately not in M3.3
 
