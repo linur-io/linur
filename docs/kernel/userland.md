@@ -85,7 +85,7 @@ A name is not a path: `/bin/ls` and `ls` both name the process `ls`.
 
 ```
 /            the test programs and initproc, one file each
-/bin         sh, ls, cat, mkdir, rm, ln, ps, echo
+/bin         sh, ls, cat, mkdir, rm, ln, ps, echo, pwd
 /etc         rc
 /dev         console (5,1), null (1,3), zero (1,5)
 /tmp         created at boot by /etc/rc
@@ -100,7 +100,7 @@ each of the two directory names it knows (`bin`, `etc`), packs that directory's
 regular files into a directory of the same name. A deeper directory or an
 unknown one is skipped, as before. The stage directory is
 `user/build/stage/`, with `bin/` and `etc/` inside it; `user/Makefile` puts the
-eight `/bin` programs there and copies `user/etc/rc` to `stage/etc/rc`.
+`/bin` programs there and copies `user/etc/rc` to `stage/etc/rc`.
 
 `/dev` is not staged: the packer creates the three device nodes it has always
 created (`docs/kernel/perm.md` §9).
@@ -216,12 +216,13 @@ The shell exits with the status of `exit`, or 0 when the input ended.
 Command sources live in `user/src/coreutils/`. `user/src/bin/` holds test
 programs and their helpers.
 
-Seven programs in `/bin`, plus the `cd` builtin. No program takes an option;
+Eight programs in `/bin`, plus the `cd` builtin. No program takes an option;
 an unrecognised argument is treated as a path or an operand.
 
 | program | behaviour | on failure |
 |---|---|---|
 | `ls [path]` | omitting the path lists the cwd. Directory entries are sorted by name, one per line, with `/` after directory names. A file prints its path | exits 1 |
+| `pwd` | prints the absolute cwd | exits 1 |
 | `cat [file...]` | copies each file to fd 1; with no argument it copies fd 0 | exits 1, after the files it did read |
 | `mkdir <path>` | `mkdir(path, 0o755)` | exits 1 |
 | `rm <path>` | `unlink(path, 0)`; a directory is an error, there is no `-r` | exits 1 |
@@ -267,6 +268,7 @@ console input:
 | `ls /dev /` | exits nonzero and produces no stdout |
 | `cat /etc/rc` | the file equals `/etc/rc` byte for byte |
 | `mkdir /t` then `ls /` | the listing holds `t/` |
+| `pwd` from `/t` | the file holds `/t` on its own line |
 | `ln /etc/rc /tmp/r` then `cat /tmp/r` | the output equals `/etc/rc` |
 | `rm /tmp/r` then `cat /tmp/r` | `cat` exits non-zero |
 | `ps` | the first line is `PID PPID STATE NAME` and a later line names `sh` |

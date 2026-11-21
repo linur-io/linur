@@ -138,6 +138,16 @@ pub fn main() -> i32 {
         has_line(&slurp("root.out"), "t/"),
     );
 
+    // pwd inherits the working directory of its caller.
+    user_lib::chdir("/t\0");
+    let status = run("/bin/pwd", &["pwd\0"], "/pwd.out");
+    user_lib::chdir("/\0");
+    tally.check(
+        "pwd prints the current directory",
+        status == 0 && slurp("pwd.out") == b"/t\n",
+    );
+    unlink("pwd.out\0");
+
     // ln
     run("/bin/ln", &["ln\0", "/etc/rc\0", "/r\0"], "ln.out");
     run("/bin/cat", &["cat\0", "/r\0"], "link.out");
