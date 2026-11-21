@@ -48,6 +48,10 @@ path = "src/coreutils/echo.rs"
 name = "pwd"
 path = "src/coreutils/pwd.rs"
 
+[[bin]]
+name = "rmdir"
+path = "src/coreutils/rmdir.rs"
+
 [dependencies]
 bitflags = "1.2.1"
 riscv = { version = "0.16", features = ["s-mode"] }

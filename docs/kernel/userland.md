@@ -85,7 +85,7 @@ A name is not a path: `/bin/ls` and `ls` both name the process `ls`.
 
 ```
 /            initproc
-/bin         sh, ls, cat, mkdir, rm, ln, ps, echo, pwd
+/bin         sh, ls, cat, mkdir, rm, rmdir, ln, ps, echo, pwd
 /etc         rc
 /dev         console (5,1), null (1,3), zero (1,5)
 /tmp         created at boot by /etc/rc
@@ -218,7 +218,7 @@ The shell exits with the status of `exit`, or 0 when the input ended.
 Command sources live in `user/src/coreutils/`. `user/src/bin/` holds test
 programs and their helpers.
 
-Eight programs in `/bin`, plus the `cd` builtin. No program takes an option;
+Nine programs in `/bin`, plus the `cd` builtin. No program takes an option;
 an unrecognised argument is treated as a path or an operand.
 
 | program | behaviour | on failure |
@@ -228,6 +228,7 @@ an unrecognised argument is treated as a path or an operand.
 | `cat [file...]` | copies each file to fd 1; with no argument it copies fd 0 | exits 1, after the files it did read |
 | `mkdir <path>` | `mkdir(path, 0o755)` | exits 1 |
 | `rm <path>` | `unlink(path, 0)`; a directory is an error, there is no `-r` | exits 1 |
+| `rmdir <path>` | removes an empty directory | exits 1 |
 | `ln <old> <new>` | `link(old, new)`; there are no symbolic links | exits 1 |
 | `echo [arg...]` | the arguments joined by one space, then a newline; no `-n`, no escape processing | — |
 | `ps` | one `getprocinfo` call, then the header `PID PPID STATE NAME` and one line per process | — |
@@ -273,6 +274,7 @@ console input:
 | `ls /dev /` | exits nonzero and produces no stdout |
 | `cat /etc/rc` | the file equals `/etc/rc` byte for byte |
 | `mkdir /t` then `ls /` | the listing holds `t/` |
+| `rmdir /t` when `/t` contains `child` | exits nonzero and reports `Directory not empty` |
 | `pwd` from `/t` | the file holds `/t` on its own line |
 | `ln /etc/rc /tmp/r` then `cat /tmp/r` | the output equals `/etc/rc` |
 | `rm /tmp/r` then `cat /tmp/r` | `cat` exits non-zero |

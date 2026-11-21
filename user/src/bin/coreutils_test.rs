@@ -166,6 +166,20 @@ pub fn main() -> i32 {
     }
     unlink("error.out\0");
 
+    run("/bin/mkdir", &["mkdir\0", "/t/child\0"], "mkdir.out");
+    let status = run_with_output("/bin/rmdir", &["rmdir\0", "/t\0"], "error.out", 2);
+    tally.check(
+        "rmdir reports a nonempty directory",
+        status != 0 && slurp("error.out") == b"rmdir: /t: Directory not empty\n",
+    );
+    let mut info = user_lib::Stat::default();
+    tally.check(
+        "rmdir removes an empty directory",
+        run("/bin/rmdir", &["rmdir\0", "/t/child\0"], "rmdir.out") == 0
+            && user_lib::stat("/t/child\0", &mut info) < 0,
+    );
+    unlink("error.out\0");
+
     // pwd inherits the working directory of its caller.
     user_lib::chdir("/t\0");
     let status = run("/bin/pwd", &["pwd\0"], "/pwd.out");
@@ -204,7 +218,7 @@ pub fn main() -> i32 {
     );
 
     // Leave the image as it was found.
-    user_lib::rmdir("/t\0");
+    run("/bin/rmdir", &["rmdir\0", "/t\0"], "rmdir.out");
     for name in [
         "echo.out",
         "ls.out",
@@ -214,6 +228,7 @@ pub fn main() -> i32 {
         "ln.out",
         "link.out",
         "rm.out",
+        "rmdir.out",
         "gone.out",
         "ps.out",
     ] {
