@@ -56,6 +56,10 @@ path = "src/coreutils/rmdir.rs"
 name = "mv"
 path = "src/coreutils/mv.rs"
 
+[[bin]]
+name = "cp"
+path = "src/coreutils/cp.rs"
+
 [dependencies]
 bitflags = "1.2.1"
 riscv = { version = "0.16", features = ["s-mode"] }

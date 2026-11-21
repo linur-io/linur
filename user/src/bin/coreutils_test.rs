@@ -193,6 +193,37 @@ pub fn main() -> i32 {
     unlink("/t/mv-src\0");
     unlink("mv.out\0");
 
+    let data = [0xa5; 1025];
+    let fd = user_lib::creat("/cp-src\0", 0o644) as usize;
+    let source_written = user_lib::write(fd, &data) == data.len() as isize;
+    close(fd);
+    let status = run("/bin/cp", &["cp\0", "/cp-src\0", "/t/\0"], "cp.out");
+    tally.check(
+        "cp copies a regular file into a directory",
+        source_written && status == 0 && slurp("/t/cp-src") == data,
+    );
+    let status = run("/bin/cp", &["cp\0", "/etc/rc\0", "/t/cp-src\0"], "cp.out");
+    tally.check(
+        "cp overwrites and truncates an existing regular file",
+        status == 0 && slurp("/t/cp-src") == slurp("/etc/rc"),
+    );
+    let linked = user_lib::link("/cp-src\0", "/cp-link\0") == 0;
+    for target in ["/cp-src\0", "/cp-link\0"] {
+        let status = run_with_output("/bin/cp", &["cp\0", "/cp-src\0", target], "cp.out", 2);
+        let target = target.trim_end_matches('\0');
+        let error = alloc::format!("cp: /cp-src and {target} are the same file\n");
+        tally.check(
+            "cp preserves the source when both paths name the same file",
+            linked
+                && status == 1
+                && slurp("cp.out") == error.as_bytes()
+                && slurp("/cp-src") == data,
+        );
+    }
+    for path in ["/cp-src\0", "/cp-link\0", "/t/cp-src\0", "cp.out\0"] {
+        unlink(path);
+    }
+
     // pwd inherits the working directory of its caller.
     user_lib::chdir("/t\0");
     let status = run("/bin/pwd", &["pwd\0"], "/pwd.out");

@@ -7,15 +7,14 @@ Status: interface contract for M3.3. Read with `spec/02` (M3.3), `spec/01` §4,
 
 M3.3 turns the 55 test programs into a system someone can use: an image with a
 `/bin` directory, a shell that runs commands from the console or from a script,
-seven coreutils, and one documented extension call so `ps` can see the process
-table. The test programs stay where they are and stay in `usertests`.
+coreutils, and one extension call that lets `ps` read the process table. The test programs stay where they are and stay in `usertests`.
 
 ## 1. Scope
 
 In: the process-info call (1047) and the process name; the image layout
 (`/bin`, `/etc`, `/dev`); the `user_lib` additions the shell and the coreutils
 need; `sh` with redirection, pipes, `;`, `cd`, `exit` and script mode; `ls`,
-`cat`, `mkdir`, `rm`, `ln`, `ps`, `echo`; `/etc/rc`; the init process's shape;
+`cat`, `mkdir`, `rm`, `ln`, `ps`, `echo`, `pwd`, `rmdir`, `mv`, `cp`; `/etc/rc`; the init process;
 the tests.
 
 Out: job control, process groups and the controlling tty (M3.5) — so `^C`
@@ -85,7 +84,7 @@ A name is not a path: `/bin/ls` and `ls` both name the process `ls`.
 
 ```
 /            initproc
-/bin         sh, ls, cat, mkdir, rm, rmdir, mv, ln, ps, echo, pwd
+/bin         sh, ls, cat, mkdir, rm, rmdir, cp, mv, ln, ps, echo, pwd
 /etc         rc
 /dev         console (5,1), null (1,3), zero (1,5)
 /tmp         created at boot by /etc/rc
@@ -218,7 +217,7 @@ The shell exits with the status of `exit`, or 0 when the input ended.
 Command sources live in `user/src/coreutils/`. `user/src/bin/` holds test
 programs and their helpers.
 
-Ten programs in `/bin`, plus the `cd` builtin. No program takes an option;
+Eleven programs in `/bin`, plus the `cd` builtin. No program takes an option;
 an unrecognised argument is treated as a path or an operand.
 
 | program | behaviour | on failure |
@@ -229,6 +228,7 @@ an unrecognised argument is treated as a path or an operand.
 | `mkdir <path>` | `mkdir(path, 0o755)` | exits 1 |
 | `rm <path>` | `unlink(path, 0)`; a directory is an error, there is no `-r` | exits 1 |
 | `rmdir <path>` | removes an empty directory | exits 1 |
+| `cp <src> <dst>` | copies one regular file. A directory destination receives the source basename. An existing regular file is overwritten. Two paths to the same inode are rejected before truncation | exits 1 |
 | `mv <src> <dst>` | renames one file or directory, replacing an existing file when `rename` allows it. If `dst` is a directory, the target is `dst` plus the source basename | exits 1 |
 | `ln <old> <new>` | `link(old, new)`; there are no symbolic links | exits 1 |
 | `echo [arg...]` | the arguments joined by one space, then a newline; no `-n`, no escape processing | — |
@@ -237,8 +237,9 @@ an unrecognised argument is treated as a path or an operand.
 `ls` accepts at most one path. It skips `.` and `..`, which `getdents` returns
 (`os/src/fs/inode.rs`, `OSInode::getdents`).
 
-`ls`, `cat`, `mkdir` and `rm` report file errors to stderr with the command
-name, path and reason.
+`ls`, `cat`, `mkdir`, `rm`, `rmdir`, `cp` and `mv` report file errors to
+stderr with the command name, path and reason. Keep the destination path
+stable during `cp` so the identity check and truncation see the same file.
 
 `ps` prints the state letter and the name; the pid column is left-aligned to
 four characters and the numbers are decimal.
@@ -277,6 +278,8 @@ console input:
 | `mkdir /t` then `ls /` | the listing holds `t/` |
 | `rmdir /t` when `/t` contains `child` | exits nonzero and reports `Directory not empty` |
 | `pwd` from `/t` | the file holds `/t` on its own line |
+| `cp /cp-src /t/` | copies bytes to `/t/cp-src` without changing the source |
+| `cp /cp-src /cp-link` where the paths share an inode | exits nonzero and preserves the source |
 | `mv /mv-src /t` | replaces `/t/mv-src` and removes `/mv-src` |
 | `ln /etc/rc /tmp/r` then `cat /tmp/r` | the output equals `/etc/rc` |
 | `rm /tmp/r` then `cat /tmp/r` | `cat` exits non-zero |
