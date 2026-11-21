@@ -218,7 +218,7 @@ an unrecognised argument is treated as a path or an operand.
 
 | program | behaviour | on failure |
 |---|---|---|
-| `ls [path]` | no argument lists the cwd; a directory lists its entries, one per line, in directory order; a file prints the path | exits 1 |
+| `ls [path]` | omitting the path lists the cwd. Directory entries are sorted by name, one per line, with `/` after directory names. A file prints its path | exits 1 |
 | `cat [file...]` | copies each file to fd 1; with no argument it copies fd 0 | exits 1, after the files it did read |
 | `mkdir <path>` | `mkdir(path, 0o755)` | exits 1 |
 | `rm <path>` | `unlink(path, 0)`; a directory is an error, there is no `-r` | exits 1 |
@@ -226,7 +226,7 @@ an unrecognised argument is treated as a path or an operand.
 | `echo [arg...]` | the arguments joined by one space, then a newline; no `-n`, no escape processing | — |
 | `ps` | one `getprocinfo` call, then the header `PID PPID STATE NAME` and one line per process | — |
 
-`ls` skips `.` and `..` itself: `getdents` returns them
+`ls` accepts at most one path. It skips `.` and `..`, which `getdents` returns
 (`os/src/fs/inode.rs`, `OSInode::getdents`).
 
 `ps` prints the state letter and the name; the pid column is left-aligned to
@@ -260,9 +260,10 @@ console input:
 | case | check |
 |---|---|
 | `echo a b` | the file holds `a b\n` |
-| `ls /dev` | the file holds `console`, `null` and `zero`, one per line, and neither `.` nor `..` |
+| `ls /dev` | the file holds `console`, `null` and `zero` in that order, one per line |
+| `ls /dev /` | exits nonzero and produces no stdout |
 | `cat /etc/rc` | the file equals `/etc/rc` byte for byte |
-| `mkdir /tmp/t` then `ls /` | the listing holds `tmp` |
+| `mkdir /t` then `ls /` | the listing holds `t/` |
 | `ln /etc/rc /tmp/r` then `cat /tmp/r` | the output equals `/etc/rc` |
 | `rm /tmp/r` then `cat /tmp/r` | `cat` exits non-zero |
 | `ps` | the first line is `PID PPID STATE NAME` and a later line names `sh` |

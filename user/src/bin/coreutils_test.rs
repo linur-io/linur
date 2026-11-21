@@ -115,16 +115,14 @@ pub fn main() -> i32 {
     run("/bin/echo", &["echo\0", "a\0", "b\0"], "echo.out");
     tally.check("echo joins its arguments", slurp("echo.out") == b"a b\n");
 
-    // ls skips the dot entries
     run("/bin/ls", &["ls\0", "/dev\0"], "ls.out");
-    let listing = slurp("ls.out");
     tally.check(
-        "ls lists the devices",
-        has_line(&listing, "console") && has_line(&listing, "null") && has_line(&listing, "zero"),
+        "ls lists the devices by name and skips . and ..",
+        slurp("ls.out") == b"console\nnull\nzero\n",
     );
     tally.check(
-        "ls skips . and ..",
-        !has_line(&listing, ".") && !has_line(&listing, ".."),
+        "ls rejects extra paths",
+        run("/bin/ls", &["ls\0", "/dev\0", "/\0"], "ls.out") != 0 && slurp("ls.out").is_empty(),
     );
 
     // cat
@@ -136,8 +134,8 @@ pub fn main() -> i32 {
     run("/bin/mkdir", &["mkdir\0", "/t\0"], "mkdir.out");
     run("/bin/ls", &["ls\0", "/\0"], "root.out");
     tally.check(
-        "mkdir creates the directory",
-        has_line(&slurp("root.out"), "t"),
+        "ls marks the directory created by mkdir",
+        has_line(&slurp("root.out"), "t/"),
     );
 
     // ln
@@ -168,7 +166,7 @@ pub fn main() -> i32 {
     );
 
     // Leave the image as it was found.
-    user_lib::unlink("/t\0");
+    user_lib::rmdir("/t\0");
     for name in [
         "echo.out",
         "ls.out",
