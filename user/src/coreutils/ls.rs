@@ -9,17 +9,17 @@ extern crate alloc;
 extern crate user_lib;
 
 use alloc::vec::Vec;
-use user_lib::console::fprintf;
+use user_lib::console::{fprintf, path_error};
 use user_lib::{DT_DIR, OpenFlags, Stat, close, dirents, getdents, open, stat};
 
 /// Print every entry of the directory open on `fd`, skipping `.` and `..`.
-fn list(fd: usize) -> i32 {
+fn list(fd: usize, path: &str) -> i32 {
     let mut buffer = [0u8; 512];
     let mut entries = Vec::new();
     loop {
         let len = getdents(fd, &mut buffer);
         if len < 0 {
-            return 1;
+            return path_error("ls", path);
         }
         if len == 0 {
             break;
@@ -48,8 +48,7 @@ pub fn main(argc: usize, argv: &[&str]) -> i32 {
     let display = path.trim_end_matches('\0');
     let mut info = Stat::default();
     if stat(path, &mut info) < 0 {
-        fprintf(2, format_args!("ls: {display}: no such file\n"));
-        return 1;
+        return path_error("ls", path);
     }
     if info.mode & user_lib::S_IFMT != user_lib::S_IFDIR {
         fprintf(1, format_args!("{display}\n"));
@@ -57,10 +56,9 @@ pub fn main(argc: usize, argv: &[&str]) -> i32 {
     }
     let fd = open(path, OpenFlags::RDONLY | OpenFlags::DIRECTORY, 0);
     if fd < 0 {
-        fprintf(2, format_args!("ls: {display}: cannot open\n"));
-        return 1;
+        return path_error("ls", path);
     }
-    let status = list(fd as usize);
+    let status = list(fd as usize, path);
     close(fd as usize);
     status
 }

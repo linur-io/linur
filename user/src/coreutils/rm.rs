@@ -6,7 +6,7 @@
 
 extern crate user_lib;
 
-use user_lib::console::fprintf;
+use user_lib::console::{fprintf, path_error};
 use user_lib::unlink;
 
 #[unsafe(no_mangle)]
@@ -16,8 +16,7 @@ pub fn main(argc: usize, argv: &[&str]) -> i32 {
         return 1;
     }
     if unlink(argv[1]) < 0 {
-        fprintf(2, format_args!("rm: {}: cannot remove\n", argv[1]));
-        return 1;
+        return path_error("rm", argv[1]);
     }
     0
 }

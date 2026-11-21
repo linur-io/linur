@@ -235,6 +235,9 @@ an unrecognised argument is treated as a path or an operand.
 `ls` accepts at most one path. It skips `.` and `..`, which `getdents` returns
 (`os/src/fs/inode.rs`, `OSInode::getdents`).
 
+`ls`, `cat`, `mkdir` and `rm` report file errors to stderr with the command
+name, path and reason.
+
 `ps` prints the state letter and the name; the pid column is left-aligned to
 four characters and the numbers are decimal.
 

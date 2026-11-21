@@ -6,7 +6,7 @@
 
 extern crate user_lib;
 
-use user_lib::console::fprintf;
+use user_lib::console::{fprintf, path_error};
 use user_lib::mkdir;
 
 #[unsafe(no_mangle)]
@@ -16,8 +16,7 @@ pub fn main(argc: usize, argv: &[&str]) -> i32 {
         return 1;
     }
     if mkdir(argv[1], 0o755) < 0 {
-        fprintf(2, format_args!("mkdir: {}: cannot create\n", argv[1]));
-        return 1;
+        return path_error("mkdir", argv[1]);
     }
     0
 }

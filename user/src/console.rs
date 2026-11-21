@@ -31,6 +31,30 @@ pub fn fprintf(fd: usize, args: fmt::Arguments) {
     FdWriter(fd).write_fmt(args).unwrap();
 }
 
+/// Print the reason for a failed file operation and return exit status 1.
+pub fn path_error(program: &str, path: &str) -> i32 {
+    use super::errno::*;
+
+    let reason = match errno() {
+        EPERM => "Operation not permitted",
+        ENOENT => "No such file or directory",
+        EINTR => "Interrupted system call",
+        ENXIO => "No such device or address",
+        EBADF => "Bad file descriptor",
+        EACCES => "Permission denied",
+        EEXIST => "File exists",
+        ENOTDIR => "Not a directory",
+        EISDIR => "Is a directory",
+        EINVAL => "Invalid argument",
+        ENAMETOOLONG => "File name too long",
+        ENOTEMPTY => "Directory not empty",
+        _ => "Operation failed",
+    };
+    let path = path.trim_end_matches('\0');
+    fprintf(2, format_args!("{program}: {path}: {reason}\n"));
+    1
+}
+
 pub fn print(args: fmt::Arguments) {
     Stdout.write_fmt(args).unwrap();
 }

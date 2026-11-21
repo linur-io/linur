@@ -47,6 +47,11 @@ impl Tally {
 
 /// Run `path` with `args`, stdout redirected to `output`; returns its exit code.
 fn run(path: &str, args: &[&str], output: &str) -> i32 {
+    run_with_output(path, args, output, 1)
+}
+
+/// Run a program, capturing its descriptor `target` in `output`.
+fn run_with_output(path: &str, args: &[&str], output: &str, target: usize) -> i32 {
     let pid = fork();
     if pid == 0 {
         let mut out_path = Vec::new();
@@ -58,8 +63,7 @@ fn run(path: &str, args: &[&str], output: &str) -> i32 {
             0o666,
         );
         if fd >= 0 {
-            close(1);
-            user_lib::dup(fd as usize);
+            user_lib::dup2(fd as usize, target);
             close(fd as usize);
         }
         // Every string the kernel reads is a C string, so the program path
@@ -137,6 +141,30 @@ pub fn main() -> i32 {
         "ls marks the directory created by mkdir",
         has_line(&slurp("root.out"), "t/"),
     );
+
+    for (command, path, expected) in [
+        (
+            "ls",
+            "/etc/rc/child\0",
+            "ls: /etc/rc/child: Not a directory\n",
+        ),
+        (
+            "cat",
+            "/etc/rc/child\0",
+            "cat: /etc/rc/child: Not a directory\n",
+        ),
+        ("mkdir", "/t\0", "mkdir: /t: File exists\n"),
+        ("rm", "/t\0", "rm: /t: Is a directory\n"),
+    ] {
+        let program = alloc::format!("/bin/{command}");
+        let arg0 = alloc::format!("{command}\0");
+        let status = run_with_output(&program, &[&arg0, path], "error.out", 2);
+        tally.check(
+            command,
+            status != 0 && slurp("error.out") == expected.as_bytes(),
+        );
+    }
+    unlink("error.out\0");
 
     // pwd inherits the working directory of its caller.
     user_lib::chdir("/t\0");
