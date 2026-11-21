@@ -85,7 +85,7 @@ A name is not a path: `/bin/ls` and `ls` both name the process `ls`.
 
 ```
 /            initproc
-/bin         sh, ls, cat, mkdir, rm, rmdir, ln, ps, echo, pwd
+/bin         sh, ls, cat, mkdir, rm, rmdir, mv, ln, ps, echo, pwd
 /etc         rc
 /dev         console (5,1), null (1,3), zero (1,5)
 /tmp         created at boot by /etc/rc
@@ -218,7 +218,7 @@ The shell exits with the status of `exit`, or 0 when the input ended.
 Command sources live in `user/src/coreutils/`. `user/src/bin/` holds test
 programs and their helpers.
 
-Nine programs in `/bin`, plus the `cd` builtin. No program takes an option;
+Ten programs in `/bin`, plus the `cd` builtin. No program takes an option;
 an unrecognised argument is treated as a path or an operand.
 
 | program | behaviour | on failure |
@@ -229,6 +229,7 @@ an unrecognised argument is treated as a path or an operand.
 | `mkdir <path>` | `mkdir(path, 0o755)` | exits 1 |
 | `rm <path>` | `unlink(path, 0)`; a directory is an error, there is no `-r` | exits 1 |
 | `rmdir <path>` | removes an empty directory | exits 1 |
+| `mv <src> <dst>` | renames one file or directory, replacing an existing file when `rename` allows it. If `dst` is a directory, the target is `dst` plus the source basename | exits 1 |
 | `ln <old> <new>` | `link(old, new)`; there are no symbolic links | exits 1 |
 | `echo [arg...]` | the arguments joined by one space, then a newline; no `-n`, no escape processing | — |
 | `ps` | one `getprocinfo` call, then the header `PID PPID STATE NAME` and one line per process | — |
@@ -276,6 +277,7 @@ console input:
 | `mkdir /t` then `ls /` | the listing holds `t/` |
 | `rmdir /t` when `/t` contains `child` | exits nonzero and reports `Directory not empty` |
 | `pwd` from `/t` | the file holds `/t` on its own line |
+| `mv /mv-src /t` | replaces `/t/mv-src` and removes `/mv-src` |
 | `ln /etc/rc /tmp/r` then `cat /tmp/r` | the output equals `/etc/rc` |
 | `rm /tmp/r` then `cat /tmp/r` | `cat` exits non-zero |
 | `ps` | the first line is `PID PPID STATE NAME` and a later line names `sh` |
@@ -313,8 +315,7 @@ program, waits for it, and the only way to stop a hung one is to restart QEMU.
 
 `>>`, `&&`, `||`, quoting, variables, globbing, history, line editing: not
 needed to use the system, and each one is a parser change rather than a line.
-`cp` and `mv`: 0.11 ships neither as a program, and both are `open`/`read`/
-`write` loops that no M3.3 acceptance item names.
+Recursive copying and deletion.
 
 A C ABI on the libc: `spec/02` §5 extracts a module when it has a second
 consumer or its own CI, and no C program exists to be that consumer.

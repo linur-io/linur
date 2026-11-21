@@ -180,6 +180,19 @@ pub fn main() -> i32 {
     );
     unlink("error.out\0");
 
+    user_lib::link("/etc/rc\0", "/mv-src\0");
+    user_lib::link("echo.out\0", "/t/mv-src\0");
+    let status = run("/bin/mv", &["mv\0", "/mv-src\0", "/t\0"], "mv.out");
+    tally.check(
+        "mv relocates the source and replaces the file in the target directory",
+        status == 0
+            && user_lib::stat("/mv-src\0", &mut info) < 0
+            && slurp("/t/mv-src") == slurp("/etc/rc"),
+    );
+    unlink("/mv-src\0");
+    unlink("/t/mv-src\0");
+    unlink("mv.out\0");
+
     // pwd inherits the working directory of its caller.
     user_lib::chdir("/t\0");
     let status = run("/bin/pwd", &["pwd\0"], "/pwd.out");
