@@ -1,10 +1,9 @@
 TARGET := riscv64gc-unknown-none-elf
 MODE := release
-APP_DIR := src/bin
 TARGET_DIR := target/$(TARGET)/$(MODE)
-APPS := $(wildcard $(APP_DIR)/*.rs)
-ELFS := $(patsubst $(APP_DIR)/%.rs, $(TARGET_DIR)/%, $(APPS))
-BINS := $(patsubst $(APP_DIR)/%.rs, $(TARGET_DIR)/%.bin, $(APPS))
+COREUTILS := $(wildcard src/coreutils/*.rs)
+APPS := src/initproc.rs src/sh.rs $(COREUTILS) $(wildcard src/bin/*.rs)
+ELFS := $(addprefix $(TARGET_DIR)/,$(basename $(notdir $(APPS))))
 
 # Stage layout for fs.img: build/stage/ holds one plain copy of every app ELF,
 # named as it must appear in the image. $(TARGET_DIR)/<bin> is hardlinked into
@@ -15,7 +14,7 @@ FS_IMG := build/fs.img
 
 # The programs that live in /bin in the image, not in its root
 # (docs/kernel/userland.md §4).
-BIN_APPS := sh ls cat mkdir rm ln ps echo
+BIN_APPS := sh $(basename $(notdir $(COREUTILS)))
 # Tracked files the image needs outside /bin; each is copied to the stage
 # path of the same name.
 ETC_FILES := etc/rc
@@ -58,7 +57,7 @@ stage: elf
 		$(CP) $(STAGE_DIR)/usertests $(STAGE_DIR)/initproc; \
 	elif [ -n "$(TEST)" ]; then \
 		if [ ! -f "$(STAGE_DIR)/$(TEST)" ] && [ ! -f "$(STAGE_DIR)/bin/$(TEST)" ]; then \
-			echo "error: TEST=$(TEST) is not a program in $(APP_DIR)" >&2; \
+			echo "error: TEST=$(TEST) is not a user program" >&2; \
 			exit 1; \
 		fi; \
 		if [ "$(TEST)" != "initproc" ]; then \

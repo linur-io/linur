@@ -5,7 +5,6 @@ KERNEL_ELF := target/$(TARGET)/$(MODE)/os
 KERNEL_BIN := $(KERNEL_ELF).bin
 DISASM_TMP := target/$(TARGET)/$(MODE)/asm
 FS_IMG := ../user/build/fs.img
-APPS := ../user/src/bin/*
 
 # BOARD
 BOARD := qemu
@@ -63,12 +62,10 @@ $(KERNEL_BIN): kernel
 # Pack fs.img from user/build/stage, never from user/target: cargo hardlinks
 # target/<triple>/release/<bin> into its deps cache, so writing an app there
 # corrupts the cache for every later build.
-fs-img: $(APPS)
+fs-img:
 	@cd ../user && make build TEST=$(TEST)
 	@rm -f $(FS_IMG)
 	@cd ../easy-fs-fuse && cargo run --release -- -s ../user/build/stage -t ../user/build/
-
-$(APPS):
 
 kernel:
 	@echo Platform: $(BOARD)

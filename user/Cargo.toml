@@ -8,6 +8,42 @@ publish = false
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+[[bin]]
+name = "sh"
+path = "src/sh.rs"
+
+[[bin]]
+name = "initproc"
+path = "src/initproc.rs"
+
+[[bin]]
+name = "ls"
+path = "src/coreutils/ls.rs"
+
+[[bin]]
+name = "cat"
+path = "src/coreutils/cat.rs"
+
+[[bin]]
+name = "mkdir"
+path = "src/coreutils/mkdir.rs"
+
+[[bin]]
+name = "rm"
+path = "src/coreutils/rm.rs"
+
+[[bin]]
+name = "ln"
+path = "src/coreutils/ln.rs"
+
+[[bin]]
+name = "ps"
+path = "src/coreutils/ps.rs"
+
+[[bin]]
+name = "echo"
+path = "src/coreutils/echo.rs"
+
 [dependencies]
 bitflags = "1.2.1"
 riscv = { version = "0.16", features = ["s-mode"] }

@@ -139,7 +139,7 @@ Everything else the shell and the coreutils need already exists: `open`,
 
 ## 6. `sh`
 
-`user/src/bin/sh.rs` replaces `user_shell.rs`. Two invocations:
+`user/src/sh.rs` is the shell. Two invocations:
 
 * `sh` reads the console.
 * `sh <path>` reads the script at `path`: the whole file is read into memory
@@ -212,6 +212,9 @@ The handler is not inherited: `exec` resets the handler table
 The shell exits with the status of `exit`, or 0 when the input ended.
 
 ## 7. The coreutils
+
+Command sources live in `user/src/coreutils/`. `user/src/bin/` holds test
+programs and their helpers.
 
 Seven programs in `/bin`, plus the `cd` builtin. No program takes an option;
 an unrecognised argument is treated as a path or an operand.
