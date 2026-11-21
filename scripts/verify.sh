@@ -182,7 +182,7 @@ if [ "$mode" = suite ]; then
     shell_cd=fail
     shell_ps=fail
     if [ "$build_user" = pass ] && [ "$build_kernel" = pass ]; then
-        printf 'echo hello\nls /dev\ncd /dev\nls\necho pipe-ok | cat | cat\nps\nexit 7\n' >"$dir/shell-input"
+        printf 'echo hello\nls /dev\ncd /dev\nls\necho pipe-ok | cat | cat\ncat < /missing\nps\nexit 7\n' >"$dir/shell-input"
         make -C os test TEST= STDIN="$root/$dir/shell-input" STDIN_DELAY=6 \
             TEST_TIMEOUT=120 SERIAL_LOG="$root/$dir/shell-serial.log" >"$dir/shell-boot.log" 2>&1
         if [ -f "$dir/shell-serial.log.status" ]; then
@@ -197,12 +197,13 @@ if [ "$mode" = suite ]; then
                 grep -aqxF 'hello' "$dir/shell-serial.log" &&
                 grep -aqxF 'pipe-ok' "$dir/shell-serial.log" &&
                 ! grep -aqxF 'echo hello' "$dir/shell-serial.log" &&
-                ! grep -aqF 'sh: ' "$dir/shell-serial.log"; then
+                grep -aqxF 'sh: redirect: /missing' "$dir/shell-serial.log" &&
+                [ "$(grep -ac '^sh: ' "$dir/shell-serial.log")" = 1 ]; then
                 shell_cd=pass
             fi
-            # The table header plus the shell's own row.
+            # Redirection failure must leave only the original shell running.
             if grep -aqF 'PID PPID STATE NAME' "$dir/shell-serial.log" &&
-                grep -aqE 'sh$' "$dir/shell-serial.log"; then
+                [ "$(grep -acE '^[0-9 ]+[A-Z] sh$' "$dir/shell-serial.log")" = 1 ]; then
                 shell_ps=pass
             fi
         fi

@@ -66,8 +66,7 @@ fn redirect(fd: usize, target: usize) {
     }
 }
 
-/// Run one stage in a forked child; returns the child's pid, or `-1` when the
-/// redirection or the program could not be set up (the message is printed here).
+/// Return the child's pid to the parent. In the child, exec the stage or exit.
 fn spawn_stage(stage: &Stage, index: usize, pipes: &[[usize; 2]]) -> isize {
     let pid = fork();
     if pid != 0 {
@@ -80,7 +79,7 @@ fn spawn_stage(stage: &Stage, index: usize, pipes: &[[usize; 2]]) -> isize {
                 2,
                 format_args!("sh: redirect: {}\n", path.trim_end_matches('\0')),
             );
-            return -1;
+            user_lib::exit(1);
         }
         redirect(fd as usize, 0);
     } else if index > 0 {
@@ -97,7 +96,7 @@ fn spawn_stage(stage: &Stage, index: usize, pipes: &[[usize; 2]]) -> isize {
                 2,
                 format_args!("sh: redirect: {}\n", path.trim_end_matches('\0')),
             );
-            return -1;
+            user_lib::exit(1);
         }
         redirect(fd as usize, 1);
     } else if let Some([_, fd]) = pipes.get(index) {
@@ -119,10 +118,10 @@ fn spawn_stage(stage: &Stage, index: usize, pipes: &[[usize; 2]]) -> isize {
     }
     if errno() == ENOENT {
         fprintf(2, format_args!("sh: {}: no such file\n", display));
-    } else {
-        fprintf(2, format_args!("sh: {}: cannot execute\n", display));
+        user_lib::exit(127);
     }
-    -1
+    fprintf(2, format_args!("sh: {}: cannot execute\n", display));
+    user_lib::exit(126);
 }
 
 /// Run one command: a builtin, or a pipeline of forked stages.
@@ -147,7 +146,7 @@ fn run(command: &str) {
     let mut children: Vec<isize> = Vec::new();
     for (index, stage) in stages.iter().enumerate() {
         let pid = spawn_stage(stage, index, &pipes);
-        if pid != 0 {
+        if pid > 0 {
             children.push(pid);
         }
     }

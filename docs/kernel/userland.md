@@ -188,7 +188,8 @@ Three fixed messages, written to fd 2:
 | `exec` failed for any other reason | `sh: <name>: cannot execute` |
 | a redirect target did not open | `sh: redirect: <path>` |
 
-A failed command does not stop the script; the shell moves to the next command.
+A child exits with status 1 if a redirect fails, 127 if the command is
+missing, and 126 for other exec failures. The shell moves to the next command.
 
 ### The prompt and interrupts
 
