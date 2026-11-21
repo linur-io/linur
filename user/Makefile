@@ -2,11 +2,13 @@ TARGET := riscv64gc-unknown-none-elf
 MODE := release
 TARGET_DIR := target/$(TARGET)/$(MODE)
 COREUTILS := $(wildcard src/coreutils/*.rs)
-APPS := src/initproc.rs src/sh.rs $(COREUTILS) $(wildcard src/bin/*.rs)
+TEST_APPS := $(wildcard src/bin/*.rs)
+APPS := src/initproc.rs src/sh.rs $(COREUTILS) $(TEST_APPS)
 ELFS := $(addprefix $(TARGET_DIR)/,$(basename $(notdir $(APPS))))
+TEST_ELFS := $(addprefix $(TARGET_DIR)/,$(basename $(notdir $(TEST_APPS))))
 
-# Stage layout for fs.img: build/stage/ holds one plain copy of every app ELF,
-# named as it must appear in the image. $(TARGET_DIR)/<bin> is hardlinked into
+# Stage layout for fs.img: build/stage/ holds each selected app ELF at its
+# image path. $(TARGET_DIR)/<bin> is hardlinked into
 # cargo's deps cache, so nothing is ever written there after the build.
 # $(FS_IMG) lives in build/, outside the stage dir, so it cannot pack itself.
 STAGE_DIR := build/stage
@@ -50,8 +52,9 @@ elf: preflight $(APPS)
 stage: elf
 	@rm -rf $(STAGE_DIR)
 	@mkdir -p $(STAGE_DIR)/bin $(STAGE_DIR)/etc
-	@set -e; for elf in $(ELFS); do $(CP) $$elf $(STAGE_DIR)/; done
-	@set -e; for app in $(BIN_APPS); do mv $(STAGE_DIR)/$$app $(STAGE_DIR)/bin/; done
+	@$(CP) $(TARGET_DIR)/initproc $(STAGE_DIR)/
+	@$(CP) $(addprefix $(TARGET_DIR)/,$(BIN_APPS)) $(STAGE_DIR)/bin/
+	@if [ -n "$(TEST)" ]; then $(CP) $(TEST_ELFS) $(STAGE_DIR)/; fi
 	@set -e; for file in $(ETC_FILES); do $(CP) $$file $(STAGE_DIR)/$$file; done
 	@if [ "$(TEST)" = "1" ]; then \
 		$(CP) $(STAGE_DIR)/usertests $(STAGE_DIR)/initproc; \

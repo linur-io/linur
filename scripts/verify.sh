@@ -34,7 +34,14 @@ fi
 build_user=fail
 build_kernel=fail
 host_tests=fail
-if make -C user build >"$dir/build-user.log" 2>&1; then
+if make -C user build >"$dir/build-user.log" 2>&1 &&
+    [ -f user/build/stage/initproc ] &&
+    [ -f user/build/stage/bin/ls ] &&
+    [ -f user/build/stage/bin/pwd ] &&
+    [ -f user/build/stage/etc/rc ] &&
+    [ ! -e user/build/stage/hello_world ] &&
+    [ ! -e user/build/stage/coreutils_test ] &&
+    [ ! -e user/build/stage/ls ]; then
     build_user=pass
 fi
 if make -C os kernel >"$dir/build-kernel.log" 2>&1; then
@@ -176,7 +183,7 @@ if [ "$mode" = suite ]; then
     shell_ps=fail
     if [ "$build_user" = pass ] && [ "$build_kernel" = pass ]; then
         printf 'echo hello\nls /dev\ncd /dev\nls\nps\nexit 7\n' >"$dir/shell-input"
-        make -C os test TEST=initproc STDIN="$root/$dir/shell-input" STDIN_DELAY=6 \
+        make -C os test TEST= STDIN="$root/$dir/shell-input" STDIN_DELAY=6 \
             TEST_TIMEOUT=120 SERIAL_LOG="$root/$dir/shell-serial.log" >"$dir/shell-boot.log" 2>&1
         if [ -f "$dir/shell-serial.log.status" ]; then
             shell_exit=$(cat "$dir/shell-serial.log.status")

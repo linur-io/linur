@@ -84,16 +84,16 @@ A name is not a path: `/bin/ls` and `ls` both name the process `ls`.
 ## 4. The image layout
 
 ```
-/            the test programs and initproc, one file each
+/            initproc
 /bin         sh, ls, cat, mkdir, rm, ln, ps, echo, pwd
 /etc         rc
 /dev         console (5,1), null (1,3), zero (1,5)
 /tmp         created at boot by /etc/rc
 ```
 
-The test programs stay in the root directory, so every path in `usertests` and
-in the 55 programs keeps working, with one exception: `cat` moves to `/bin/cat`
-and its `usertests` row names the new path (§9).
+A build with `TEST` set also includes the test programs in the root directory.
+`TEST=1` boots `usertests`, and `TEST=<name>` boots the named program. The
+normal image omits test programs.
 
 `easy-fs-fuse` packs the stage directory's regular files into the root and, for
 each of the two directory names it knows (`bin`, `etc`), packs that directory's
