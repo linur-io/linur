@@ -184,10 +184,11 @@ if [ "$mode" = suite ]; then
         if [ -f "$dir/shell-serial.log" ]; then
             grep -aqF 'init: shell exited 7' "$dir/shell-serial.log" && shell_marker=pass
             grep -aqF 'rc: boot' "$dir/shell-serial.log" && shell_rc=pass
-            # The first command ran, and no command failed to exec.
-            if grep -aqF 'sh: ' "$dir/shell-serial.log"; then
-                shell_cd=fail
-            elif grep -aqF 'hello' "$dir/shell-serial.log"; then
+            # Match the command's output and reject a second copy of the input.
+            if grep -aqF '$ echo hello' "$dir/shell-serial.log" &&
+                grep -aqxF 'hello' "$dir/shell-serial.log" &&
+                ! grep -aqxF 'echo hello' "$dir/shell-serial.log" &&
+                ! grep -aqF 'sh: ' "$dir/shell-serial.log"; then
                 shell_cd=pass
             fi
             # The table header plus the shell's own row.
@@ -283,7 +284,7 @@ if [ "$mode" = suite ]; then
     elif [ "$shell_rc" != pass ]; then
         shell_reason="/etc/rc did not run"
     elif [ "$shell_cd" != pass ]; then
-        shell_reason="the shell ran no command or reported an error"
+        shell_reason="unexpected shell input echo or command output"
     elif [ "$shell_ps" != pass ]; then
         shell_reason="ps printed no process table"
     fi

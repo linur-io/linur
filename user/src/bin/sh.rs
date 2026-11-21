@@ -226,19 +226,11 @@ fn read_line(line: &mut String) -> Option<()> {
     loop {
         match getchar() {
             None => return None,
-            Some(b'\n') | Some(b'\r') => {
-                println!("");
-                return Some(());
-            }
+            Some(b'\n') | Some(b'\r') => return Some(()),
             Some(0x7f) | Some(0x08) => {
-                if line.pop().is_some() {
-                    print!("\u{8} \u{8}");
-                }
+                line.pop();
             }
-            Some(byte) => {
-                print!("{}", byte as char);
-                line.push(byte as char);
-            }
+            Some(byte) => line.push(byte as char),
         }
     }
 }
