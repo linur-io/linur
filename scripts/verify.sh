@@ -185,7 +185,8 @@ if [ "$mode" = suite ]; then
             grep -aqF 'init: shell exited 7' "$dir/shell-serial.log" && shell_marker=pass
             grep -aqF 'rc: boot' "$dir/shell-serial.log" && shell_rc=pass
             # Match the command's output and reject a second copy of the input.
-            if grep -aqF '$ echo hello' "$dir/shell-serial.log" &&
+            if grep -aqF '/ $ echo hello' "$dir/shell-serial.log" &&
+                grep -aqF '/dev $ ls' "$dir/shell-serial.log" &&
                 grep -aqxF 'hello' "$dir/shell-serial.log" &&
                 ! grep -aqxF 'echo hello' "$dir/shell-serial.log" &&
                 ! grep -aqF 'sh: ' "$dir/shell-serial.log"; then

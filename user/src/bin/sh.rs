@@ -19,7 +19,6 @@ use user_lib::signal::{SIGINT, signal};
 use user_lib::{OpenFlags, close, dup, errno, exec, fork, getcwd, open, pipe, read, waitpid};
 
 const ENOENT: i32 = 2;
-const PROMPT: &str = "$ ";
 
 /// One stage of a pipeline: the command, its arguments and its redirections.
 struct Stage {
@@ -253,10 +252,15 @@ pub fn main(_argc: usize, argv: &[&str]) -> i32 {
         };
     }
     signal(SIGINT, ignore_interrupt as *const () as usize);
-    let mut cwd = [0u8; 256];
-    getcwd(&mut cwd);
+    let mut cwd = alloc::vec![0u8; 4096];
     loop {
-        print!("{}", PROMPT);
+        let len = getcwd(&mut cwd);
+        let dir = if len > 0 {
+            core::str::from_utf8(&cwd[..len as usize - 1]).unwrap_or("?")
+        } else {
+            "?"
+        };
+        print!("{} $ ", dir);
         let mut line = String::new();
         if read_line(&mut line).is_none() {
             println!("");

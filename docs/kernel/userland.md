@@ -191,9 +191,9 @@ A failed command does not stop the script; the shell moves to the next command.
 
 ### The prompt and interrupts
 
-In console mode the shell prints `$ ` before each line. The tty echoes the
-input and the shell reads it without printing it again. Script mode prints no
-prompt.
+In console mode the shell prints the absolute cwd followed by ` $ `, for
+example `/tmp $ `. If `getcwd` fails, it prints `? $ `. The tty echoes the
+input. Script mode prints no prompt.
 
 The shell installs a `SIGINT` handler with `signal()` (`docs/kernel/signal.md`
 §4), so `^C` at the prompt makes `read` return `EINTR`: the shell discards the
