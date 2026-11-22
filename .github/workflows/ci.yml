@@ -22,7 +22,7 @@ jobs:
       - name: Install QEMU
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang qemu-system-riscv64 qemu-system-x86
+          sudo apt-get install -y clang qemu-system-riscv qemu-system-x86
 
       - name: Cache cargo and build artifacts
         uses: actions/cache@v4
