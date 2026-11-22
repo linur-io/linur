@@ -316,7 +316,7 @@ pub fn sys_kill(pid: usize, signo: usize) -> isize {
 fn resume(process: &Arc<ProcessControlBlock>) {
     let mut inner = process.inner_exclusive_access();
     inner.signals.stopped = false;
-    let parked: Vec<usize> = inner.signals.stopped_tasks.drain(..).collect();
+    let parked = core::mem::take(&mut inner.signals.stopped_tasks);
     drop(inner);
     for tid in parked {
         let task = process.inner_exclusive_access().get_task(tid);
