@@ -1,62 +1,49 @@
 # linur
 
-**linur = LINUx + Rust.**
+linur is a Rust kernel that boots to an interactive shell on RISC-V in QEMU. It aims to reproduce the user-visible capabilities of Linux 0.11.
 
-linur is a from-scratch reimplementation of a Linux-0.11-class kernel in Rust: 0.11's
-subsystem inventory and user-visible experience, implemented behind a modern
-Linux-shaped interface — Linux syscall numbers, errno returns, ELF executables, with C
-admitted only for small leaf modules. Ordinary test oracles can be reused as they
-are, so none has to be written here.
+## Kernel features
 
-## Lineage
+- **Memory management.** Per-process Sv39 address spaces, physical frame allocation, and fixed-address anonymous `mmap`. [Memory management](os/src/mm) · [Memory syscalls](os/src/syscall/mm.rs)
+- **Processes and scheduling.** `fork`, `execve`, and `waitpid`, with static ELF64 loading and preemptive stride scheduling. [Process syscalls](os/src/syscall/process.rs) · [Scheduler](os/src/task/manager.rs)
+- **Traps and system calls.** A RISC-V trampoline switches between user and kernel address spaces. The trap handler dispatches syscalls, handles timer interrupts, and raises signals for user faults. Syscalls use Linux RISC-V numbers where applicable and return `-errno` on failure. [Trap handler](os/src/trap/mod.rs) · [Syscall ABI](docs/kernel/syscall.md)
+- **Filesystems and block I/O.** The VFS resolves paths and checks permissions. The filesystem uses a write-back cache backed by a VirtIO-MMIO block driver. [VFS](docs/kernel/vfs.md) · [Block I/O](docs/kernel/block.md)
 
-linur starts from the rCore v3 tutorial code and inherits its GPLv3 license; see
-[NOTICE](NOTICE) and [docs/spec/01-rCore-vs-linux011.md](docs/spec/01-rCore-vs-linux011.md)
-Appendix A for the recovered lab commits the porting work reads from.
+## Demo
 
-## Roadmap
+![demo](./rec.gif)
 
-[docs/spec/02-roadmap.md](docs/spec/02-roadmap.md): six milestones from M1 (foundation)
-to M6 (0.11 parity, v1.0).
+## Quick start
 
-## Build and run
+Install Rustup, Make, Clang, and `qemu-system-riscv64` 7 or later. Rustup reads the project toolchain configuration for the required components and RISC-V target. [Rust toolchain](rust-toolchain.toml)
 
-Prerequisites: the pinned Rust toolchain from
-[rust-toolchain.toml](rust-toolchain.toml) with the `x86_64-unknown-none`
-target (`rustup target add x86_64-unknown-none`, for the compile-only check and
-the x86_64 boot path), `clang` (the C heap allocator in `alloc/` is compiled by `os/build.rs` and
-`user/build.rs`; an unversioned or versioned `clang` is found automatically),
-`qemu-system-riscv64` >= 7, and `qemu-system-x86_64` for the x86_64 boot path. A fresh
-clone needs `git submodule update --init` for `alloc/` and `fs/`.
+From the repository root, initialize the allocator and filesystem submodules, then build and boot the kernel.
 
 ```sh
-cd os && make run
+git submodule update --init
+make -C os run
 ```
 
-That builds the kernel for `riscv64gc-unknown-none-elf`, packs `fs.img` from a staged
-userland and boots it in QEMU. Once the dependencies are cached the build runs offline
-(`CARGO_NET_OFFLINE=true`); the tracked `Cargo.lock` files keep it reproducible.
+Press `Ctrl-A` then `x` to quit QEMU. Once Cargo has cached the dependencies, set `CARGO_NET_OFFLINE=true` to build offline.
 
-## Tests
+## Verification
+
+Install `qemu-system-x86_64` and add the extra Rust target for the full suite.
 
 ```sh
-cd os && make run TEST=1
+rustup target add x86_64-unknown-none
+make verify
 ```
 
-`TEST=1` packs `usertests` as init instead of the shell: the kernel runs the userland
-suite in QEMU and exits 0 only if every expected success and every expected failure
-holds. Packing never writes into the cargo target directory, so a run cannot corrupt
-the cache.
+`make verify` runs host tests for the allocator, filesystem, and ELF parser and boots RISC-V in QEMU for user-space tests and shell checks. The x86_64 check covers minimal boot through long mode, serial output, and a clean QEMU exit. The verification report is written to `verify/report.json`. [GitHub Actions](https://github.com/linur-io/linur/actions/workflows/ci.yml)
 
-`make verify`, from the repository root, builds every target, runs the riscv64
-suite, and boots the x86_64 boot path (`x86-boot/`: loader → long mode → clean
-exit) after a compile-only check. It writes `verify/report.json`.
+To boot just the RISC-V user-space test suite, run `make -C os run TEST=1`.
 
-## Debugging
+## Documentation
 
-Panic traces, the crash-surviving serial log, QEMU monitor and gdb recipes:
-[docs/guides/debugging.md](docs/guides/debugging.md).
+- Planned development and Linux 0.11 parity. [Roadmap](docs/spec/02-roadmap.md) · [Parity checklist](docs/spec/03-parity-checklist.md)
+- Panic traces, serial logs, and recipes for GDB and the QEMU monitor. [Debugging guide](docs/guides/debugging.md)
 
 ## License
 
-GPL-3.0-only. The full text is [LICENSE](LICENSE); attribution is [NOTICE](NOTICE).
+GPL-3.0-only. [LICENSE](LICENSE) · [NOTICE](NOTICE)
