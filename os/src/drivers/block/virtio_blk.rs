@@ -265,9 +265,11 @@ impl RequestQueue {
     fn publish(&mut self, dma: &mut DmaArea, chain: [u16; 3]) {
         let slot = (self.avail_idx & (QUEUE_SIZE as u16 - 1)) as usize;
         dma.avail.ring[slot] = chain[0];
+        // the descriptors and ring entry must be visible before avail.idx advances
+        fence(Ordering::Release);
         self.avail_idx = self.avail_idx.wrapping_add(1);
-        // the device must see the chain and the new idx before the notification
         unsafe { core::ptr::write_volatile(&mut dma.avail.idx, self.avail_idx) };
+        // the updated avail.idx must be visible before the MMIO notification
         fence(Ordering::SeqCst);
         reg_write(REG_QUEUE_NOTIFY, 0);
     }

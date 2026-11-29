@@ -79,8 +79,8 @@ The **request queue** is the split virtqueue: a `QUEUE_SIZE` = 8 descriptor tabl
 with a free list threaded through `next`, the available ring the driver fills, the
 used ring the device fills, and the index state (`free_head`, `avail_idx`,
 `last_used`). Publishing a chain is: pop three descriptors from the free list, fill
-them, put the head in `avail.ring[avail_idx & 7]`, fence, `avail_idx += 1`, write
-`QueueNotify`. Completing is: poll `used.idx` (volatile) until it advances, fence,
+them, put the head in `avail.ring[avail_idx & 7]`, release fence, advance
+`avail.idx`, full fence, write `QueueNotify`. Completing is: poll `used.idx` (volatile) until it advances, fence,
 read the used element whose `id` is the chain head, check the status byte, push
 the three descriptors back onto the free list. The rings can hold two chains at
 once; `read_block`/`write_block` submit one chain and wait for it, which is what
