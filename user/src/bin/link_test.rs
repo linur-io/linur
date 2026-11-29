@@ -116,5 +116,31 @@ pub fn main() -> i32 {
     t.check("unlink missing ENOENT", failed(unlink("lt_none\0"), ENOENT));
     t.check("rmdir lt_dir", rmdir("lt_dir\0") == 0);
     t.check("unlink lt_b", unlink("lt_b\0") == 0);
+
+    // Unlinking the last link of an open file leaves the open fd usable until close.
+    let fd = open(
+        "lt_orphan\0",
+        OpenFlags::CREATE | OpenFlags::RDWR | OpenFlags::TRUNC,
+        0o666,
+    );
+    t.check("create lt_orphan", fd >= 0);
+    t.check("write lt_orphan", write(fd as usize, b"alive") == 5);
+    t.check("unlink open lt_orphan", unlink("lt_orphan\0") == 0);
+    t.check(
+        "lt_orphan unreachable by path",
+        failed(open("lt_orphan\0", OpenFlags::RDONLY, 0), ENOENT),
+    );
+    t.check("write more to unlinked fd", write(fd as usize, b"!") == 1);
+    let mut obuf = [0u8; 6];
+    t.check(
+        "lseek unlinked fd",
+        user_lib::lseek(fd as usize, 0, user_lib::SEEK_SET) == 0,
+    );
+    t.check(
+        "read unlinked fd",
+        read(fd as usize, &mut obuf) == 6 && obuf == *b"alive!",
+    );
+    t.check("close unlinked fd", close(fd as usize) == 0);
+
     t.result()
 }
