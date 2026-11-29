@@ -53,7 +53,7 @@ moved into `mode` (`docs/kernel/perm.md` §3).
   entry and the entry that names it in its parent — plus one per subdirectory
   (each subdirectory's `..` names it). The root starts at 2 (`.` and `..` both
   name the root) plus its subdirectories. An inode (and its data blocks) is
-  freed exactly when `nlink` reaches 0.
+  freed when `nlink` reaches 0 and the last live `Inode` handle is dropped.
 * **Directory data**: 32-byte entries, 27-byte name plus NUL padding and a `u32`
   inode number. `.` and `..` are real entries in every directory, the root
   included (`..` of the root names the root). A directory is the empty only when

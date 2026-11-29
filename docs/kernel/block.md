@@ -145,10 +145,10 @@ impl<T> SpinMutex<T> {
 `fs/src/block_cache.rs`, rewritten:
 
 * **Hash queues.** `BLOCK_CACHE_SIZE` = 64 caches in `HASH_BUCKETS` = 16 buckets,
-  `bucket = block_id % HASH_BUCKETS`. A hit is a search of that bucket only.
-  A miss takes the oldest unpinned cache (strong count 1) of the bucket, or the
-  oldest unpinned cache of the next buckets in order; the front of each
-  `VecDeque` is the oldest, which is the free list 0.11 keeps. A miss with every
+  `bucket = block_id % HASH_BUCKETS`. A hit searches that bucket only and moves
+  the entry to the back of its `VecDeque` (within-bucket LRU). A miss takes the
+  least recently used unpinned cache (strong count 1) from the front of the
+  bucket, or of the next buckets in order. A miss with every
   cache pinned is a kernel bug and panics; one-block-at-a-time inode work never
   holds more than one inode block at a time.
 * **Delayed write.** A modified cache is dirty; it reaches the device when it is
