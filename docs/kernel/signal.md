@@ -11,8 +11,9 @@ handler per signal, a frame on the user stack and a restorer in the user
 library. `^C` now reaches a program instead of terminating it behind its back,
 and `SIGKILL`/SIGSTOP behave differently from the catchable signals.
 
-The trap return path is the only delivery point, as in 0.11. There is no
-`sigreturn` syscall and no kernel-space altstack.
+The trap return path is the only delivery point, as in 0.11. `sigreturn`
+(1048) restores the interrupted context and blocked mask atomically in the
+kernel; there is no kernel-space altstack.
 
 ## 1. Scope
 
@@ -107,6 +108,7 @@ Numbers follow `docs/kernel/syscall.md` §1: 1044–1046 are extensions because
 | 1044 | `sigaction` | `signum`, `act`, `oldact` | 0 | `EINVAL`, `EFAULT` |
 | 1045 | `sgetmask` | — | the blocked word | — |
 | 1046 | `ssetmask` | `mask` | the previous blocked word | — |
+| 1048 | `sigreturn` | — | interrupted `a0` | `SIGSEGV` on invalid frame |
 
 `kill(pid, 0)` only tests that the process exists. `pid` must be positive;
 negative pids name process groups and arrive with M3.5. `signum` 32 and above
@@ -187,17 +189,17 @@ process terminates with `SIGSEGV`: there is no stack to run a handler on.
 
 The restorer is a user address, taken from `sa_restorer` and not validated by
 the kernel; returning to a bad address faults in user mode and kills the
-process. `user/src/signal.S` provides `__restore_sig` and the libc wrappers
-install it whenever the caller passes 0:
+process. `user/src/signal.S` provides `__restore_sig`, which invokes
+`sigreturn` (1048), and the libc wrappers install it whenever the caller passes
+0. `sys_sigreturn` reads `SigFrame` from `sp` via `copy_from_user` (killing
+the process with `SIGSEGV` if unreadable), restores `x[0..32]` (including `sp`
+and `tp`), restores `sepc`, and restores `blocked` before returning to user
+mode.
 
-1. `ssetmask(frame.blocked)` restores the mask,
-2. load `x1`, `x3`, `x5`–`x31` from the frame, then `sp` from `x[2]`,
-3. jump to `frame.sepc`.
-
-`x0` is architecturally zero and `x4` (tp) is not part of the user context —
-`os/src/trap/trap.S` does not restore it either — so the restorer skips both. No
-floating-point register is saved: `sstatus.FS` is never enabled, the user ABI
-does not use the FPU, and a frame would only carry zeros.
+`x0` is architecturally zero; `os/src/trap/trap.S` saves and restores `x1` and
+`x3`–`x31` (including `tp` / `x4`). No floating-point register is saved:
+`sstatus.FS` is never enabled, the user ABI does not use the FPU, and a frame
+would only carry zeros.
 
 ## 7. `SIGKILL`, `SIGSTOP` and `SIGCONT`
 

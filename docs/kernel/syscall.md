@@ -10,8 +10,8 @@ in the subsystem document named in §3. A number is added here and in
 * Numbers are Linux riscv64 numbers where the call exists there; a call linur
   adds takes the 1000+ extension family (`spec/01` §4). The thread and
   synchronisation set is 1000–1032; M2.1 continues at 1040, M3.2 uses 1044–1046
-  for `sigaction`/`sgetmask`/`ssetmask`, and M3.3 uses 1047 for `getprocinfo`.
-  1048 is the next free extension number.
+  for `sigaction`/`sgetmask`/`ssetmask`, M3.3 uses 1047 for `getprocinfo`, and
+  1048 is `sigreturn`. 1049 is the next free extension number.
 * `creat` has no number: it is the libc wrapper over `open`, as on Linux.
 * `dup2` takes an extension number because riscv64 Linux keeps only `dup3`.
 * The `dirfd`/`AT_FDCWD` argument of the Linux calls these numbers belong to is
@@ -55,6 +55,7 @@ in the subsystem document named in §3. A number is added here and in
 | 1045 | `sgetmask` | — | the blocked word | — |
 | 1046 | `ssetmask` | `mask` | the previous blocked word | — |
 | 1047 | `getprocinfo` | `buf`, `max` | the number of records written | `EFAULT` |
+| 1048 | `sigreturn` | — | interrupted `a0` | `SIGSEGV` on invalid frame |
 
 `unlinkat`'s flags are `AT_REMOVEDIR` = 0x200 (Linux); `rmdir(path)` is
 `unlink(path, AT_REMOVEDIR)` at the libc layer. `open`'s `mode` is the permission
@@ -71,7 +72,7 @@ M3.1 `open` of a character device answers through the device table
 | `getcwd`, `mkdir`, `unlink`, `link`, `rename`, `chdir`, `open`, `getdents64`, `lseek`, `stat`, `fstat` | `docs/kernel/vfs.md` §4–§11 |
 | `mknod`, `access`, `chmod`, `chown`, `umask` | `docs/kernel/perm.md` §6–§7 |
 | `brk`, `munmap`, `mmap`, `dup2`, `spawn`, `trace`, `set_priority` | `docs/kernel/syscalls.md` §3–§9 |
-| `kill`, `sigaction`, `sgetmask`, `ssetmask` | `docs/kernel/signal.md` §4 |
+| `kill`, `sigaction`, `sgetmask`, `ssetmask`, `sigreturn` | `docs/kernel/signal.md` §4/§6 |
 | `getprocinfo` | `docs/kernel/userland.md` §2 |
 
 The console's `read` and `write` are specified in `docs/kernel/tty.md` §4 and §7.

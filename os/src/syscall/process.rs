@@ -4,10 +4,12 @@ use crate::errno::{E2BIG, EACCES, EAGAIN, ECHILD, EINVAL, ENOEXEC, ESRCH};
 use crate::fs::{Cred, Dentry, MAY_EXEC, lookup, permission, read_all};
 use crate::mm::{copy_from_user, copy_to_user, translated_str};
 use crate::task::ProcessControlBlock;
-use crate::task::signal::{SIGCONT, SIGKILL, SigAction, catchable, valid};
+use crate::task::signal::{
+    SIGCONT, SIGKILL, SIGSEGV, SigAction, SigFrame, catchable, exit_code, valid,
+};
 use crate::task::{
-    current_process, current_task, current_user_token, exit_current_and_run_next, pid_processes,
-    pid2process, suspend_current_and_run_next, syscall_count, wakeup_task,
+    current_process, current_task, current_trap_cx, current_user_token, exit_current_and_run_next,
+    pid_processes, pid2process, suspend_current_and_run_next, syscall_count, wakeup_task,
 };
 use crate::timer::get_time_ms;
 use crate::timer::remove_timer;
@@ -379,6 +381,35 @@ pub fn sys_ssetmask(mask: u32) -> isize {
         .inner_exclusive_access()
         .signals
         .set_blocked(mask) as isize
+}
+
+/// Restore the interrupted context and blocked mask from the user-stack `SigFrame`.
+pub fn sys_sigreturn() -> isize {
+    let token = current_user_token();
+    let cx = current_trap_cx();
+    let frame_ptr = cx.x[2] as *const u8;
+    let mut frame = SigFrame {
+        x: [0; 32],
+        sepc: 0,
+        blocked: 0,
+    };
+    let raw = unsafe {
+        core::slice::from_raw_parts_mut(
+            (&mut frame as *mut SigFrame) as *mut u8,
+            size_of::<SigFrame>(),
+        )
+    };
+    if copy_from_user(token, raw, frame_ptr).is_err() {
+        println!("[kernel] killed by signal {}", SIGSEGV);
+        exit_current_and_run_next(exit_code(SIGSEGV));
+    }
+    cx.x = frame.x;
+    cx.sepc = frame.sepc;
+    current_process()
+        .inner_exclusive_access()
+        .signals
+        .set_blocked(frame.blocked as u32);
+    cx.x[10] as isize
 }
 /// The process table, at most `max` rows in pid order (docs/kernel/userland.md §2).
 pub fn sys_getprocinfo(buf: *mut u8, max: usize) -> isize {

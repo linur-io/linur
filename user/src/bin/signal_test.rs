@@ -257,5 +257,19 @@ pub fn main() -> i32 {
         child_exit(nested_under_nomask) == 2 * 16 + 2,
     );
 
+    // tp (x4) must survive handler delivery and restorer return unchanged.
+    let tp_before: usize = 0x1234_5678_9abc_def0;
+    let tp_after: usize;
+    unsafe {
+        core::arch::asm!("mv tp, {}", in(reg) tp_before);
+    }
+    let action = SigAction::new(record as *const () as usize);
+    sigaction(SIGUSR1, Some(&action), None);
+    kill(getpid() as usize, SIGUSR1);
+    unsafe {
+        core::arch::asm!("mv {}, tp", out(reg) tp_after);
+    }
+    t.check("tp survives signal handler", tp_after == tp_before);
+
     t.result()
 }
