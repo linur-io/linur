@@ -18,7 +18,7 @@ use alloc::{sync::Arc, vec::Vec};
 use lazy_static::*;
 use manager::fetch_task;
 pub use process::ProcessControlBlock;
-use signal::{SIG_DFL, SIG_IGN, SIGSEGV, SigFrame};
+use signal::{SA_RESTART, SIG_DFL, SIG_IGN, SIGSEGV, SigFrame};
 use switch::__switch;
 
 pub use context::TaskContext;
@@ -183,8 +183,9 @@ pub fn raise_signal(signo: usize) {
 }
 
 /// Deliver at most one pending signal before the return to user mode
-/// (docs/kernel/signal.md §5).
-pub fn deliver_signals() {
+/// (docs/kernel/signal.md §5). When a syscall returned `EINTR`, `interrupted_a0`
+/// holds its original `a0` so an `SA_RESTART` handler can re-run `ecall`.
+pub fn deliver_signals(interrupted_a0: Option<usize>) {
     loop {
         let process = current_process();
         if process.inner_exclusive_access().signals.stopped {
@@ -215,6 +216,13 @@ pub fn deliver_signals() {
                 }
             },
             handler => {
+                if let Some(orig_a0) = interrupted_a0
+                    && action.flags & SA_RESTART != 0
+                {
+                    let cx = current_trap_cx();
+                    cx.sepc -= 4;
+                    cx.x[10] = orig_a0;
+                }
                 process.inner_exclusive_access().signals.rearm(signo);
                 if !build_frame(&process, signo, handler, action.mask) {
                     // No usable stack for a frame: the process dies with SIGSEGV.

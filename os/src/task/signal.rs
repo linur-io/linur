@@ -20,6 +20,8 @@ pub const SIG_DFL: usize = 0;
 /// Ignore the signal.
 pub const SIG_IGN: usize = 1;
 
+/// Restart an interrupted syscall after the handler returns.
+pub const SA_RESTART: u32 = 0x1000_0000;
 /// Do not add the signal to its own mask while its handler runs.
 pub const SA_NOMASK: u32 = 0x4000_0000;
 /// Restore the default action after one delivery.

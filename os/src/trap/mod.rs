@@ -53,19 +53,24 @@ pub fn trap_handler() -> ! {
             stval
         ),
     };
+    let mut interrupted_a0 = None;
     match trap {
         Trap::Exception(Exception::UserEnvCall) => {
             // jump to next instruction anyway
             let mut cx = current_trap_cx();
+            let orig_a0 = cx.x[10];
             cx.sepc += 4;
             // get system call return value; six arguments a0-a5
             let result = dispatch(
                 cx.x[17],
-                [cx.x[10], cx.x[11], cx.x[12], cx.x[13], cx.x[14], cx.x[15]],
+                [orig_a0, cx.x[11], cx.x[12], cx.x[13], cx.x[14], cx.x[15]],
             );
             // cx is changed during sys_exec, so we have to call it again
             cx = current_trap_cx();
             cx.x[10] = result as usize;
+            if result == crate::errno::EINTR {
+                interrupted_a0 = Some(orig_a0);
+            }
         }
         Trap::Exception(Exception::StoreFault)
         | Trap::Exception(Exception::StorePageFault)
@@ -100,7 +105,7 @@ pub fn trap_handler() -> ! {
         }
     }
     // A pending signal is delivered here, on the way back to user mode.
-    deliver_signals();
+    deliver_signals(interrupted_a0);
     trap_return();
 }
 

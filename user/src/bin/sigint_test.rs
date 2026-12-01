@@ -42,15 +42,27 @@ pub fn main() -> i32 {
 
     let first = interrupted_read();
     let second = interrupted_read();
+
+    let restart_action = SigAction {
+        handler: record as *const () as usize,
+        mask: 0,
+        flags: SA_RESTART,
+        restorer: 0,
+    };
+    sigaction(SIGINT, Some(&restart_action), None);
+    let mut buf = [0u8; 8];
+    let n = read(0, &mut buf);
+    let restarted = n == 3 && &buf[..3] == b"ok\n";
+
     let runs = unsafe { RUNS };
     println!("{}: signals {} and {}", NAME, first, second);
-    println!("{}: {} handler runs", NAME, runs);
-    let ok = first == SIGINT as isize && second == SIGQUIT as isize && runs == 2;
+    println!("{}: {} handler runs, restarted={}", NAME, runs, restarted);
+    let ok = first == SIGINT as isize && second == SIGQUIT as isize && restarted && runs == 3;
     if ok {
-        println!("{}: 2/2 passed", NAME);
+        println!("{}: 3/3 passed", NAME);
         0
     } else {
-        println!("{}: 0/2 passed", NAME);
+        println!("{}: 0/3 passed", NAME);
         1
     }
 }

@@ -113,22 +113,22 @@ if [ "$mode" = suite ]; then
 fi
 
 # Signal delivery to a program blocked in a read (docs/kernel/signal.md §10): the
-# fed console is ^C then ^\, both interrupt the read with EINTR and both
-# handlers run, so the program exits 0 with its 2/2 marker.
+# fed console is ^C then ^\ (both interrupt read with EINTR), then ^C followed
+# by a line under SA_RESTART (restarts read and returns the line).
 signal_exit=skipped
 signal_marker=skipped
 if [ "$mode" = suite ]; then
     signal_exit=missing
     signal_marker=fail
     if [ "$build_user" = pass ] && [ "$build_kernel" = pass ]; then
-        printf '\003\034' >"$dir/sigint-input"
+        printf '\003\034\003ok\n' >"$dir/sigint-input"
         make -C os test TEST=sigint_test STDIN="$root/$dir/sigint-input" STDIN_DELAY=6 \
             TEST_TIMEOUT=60 SERIAL_LOG="$root/$dir/sigint-serial.log" >"$dir/sigint-boot.log" 2>&1
         if [ -f "$dir/sigint-serial.log.status" ]; then
             signal_exit=$(cat "$dir/sigint-serial.log.status")
         fi
         if [ -f "$dir/sigint-serial.log" ] &&
-            grep -aqF 'sigint_test: 2/2 passed' "$dir/sigint-serial.log"; then
+            grep -aqF 'sigint_test: 3/3 passed' "$dir/sigint-serial.log"; then
             signal_marker=pass
         fi
     fi

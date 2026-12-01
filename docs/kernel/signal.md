@@ -135,9 +135,9 @@ offset 16  restorer  8 bytes   usize
 size 24
 ```
 
-The flag values are 0.11's (`include/signal.h`): `SA_NOCLDSTOP` 1 (accepted and
-unused, because a stopped child is never reported), `SA_NOMASK` 0x4000_0000,
-`SA_ONESHOT` 0x8000_0000.
+The flag values are 0.11's / Linux's: `SA_NOCLDSTOP` 1 (accepted and unused,
+because a stopped child is never reported), `SA_RESTART` 0x1000_0000,
+`SA_NOMASK` 0x4000_0000, `SA_ONESHOT` 0x8000_0000.
 
 ## 5. Delivery
 
@@ -222,10 +222,14 @@ list. `waitpid` does not report a stopped child: `WUNTRACED` is M6.1.
 
 Two calls return `EINTR` when a deliverable signal is pending:
 
-* the console `read`, at the top of its polling loop and when ISIG sees `^C`
-  or `^\`;
+* the console `read`, when ISIG sees `^C` or `^\`;
 * `sleep`, after it is woken; if the wake came from `kill` the timer entry is
   gone and the call returns `EINTR` instead of 0.
+
+When a syscall returns `EINTR` and the delivered handler has `SA_RESTART` set,
+`deliver_signals` rewinds `sepc` by 4 and restores the original `a0` before
+writing `SigFrame`, so returning from the handler re-executes `ecall` instead of
+returning `EINTR`.
 
 `kill` wakes a task blocked in `sleep` by removing its timer entry
 (`timer::remove_timer` now reports whether it found one) and putting the task
@@ -263,10 +267,12 @@ goes from 77 to 80 cases:
 
 `user/src/bin/sigint_test.rs` boots alone with a fed console
 (`make -C os test TEST=sigint_test`), like `tty_test`: it installs `SIGINT` and
-`SIGQUIT` handlers, blocks in `read`, and the feed is `0x03` then `0x1c`. Both
-reads return `-EINTR`, both handlers run, the program prints two markers and
-exits 0. `scripts/verify.sh` gains a phase that asserts the exit status 0 and
-the two markers, and `verify/report.json` gains a `signals` object.
+`SIGQUIT` handlers, blocks in `read`, and the feed is `0x03`, `0x1c`, then
+`0x03` followed by `ok\n` under `SA_RESTART`. The first two reads return
+`-EINTR`, the third restarts after the handler and returns `ok\n`, all three
+handlers run, and the program prints `sigint_test: 3/3 passed` and exits 0.
+`scripts/verify.sh` asserts the exit status 0 and this marker, and
+`verify/report.json` records it in `signals`.
 
 The suite's `FAIL_TESTS` move to the new exit codes: `SIGSEGV` 1024, `SIGILL`
 8, `SIGABRT` 32.
