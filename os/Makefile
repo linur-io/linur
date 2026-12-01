@@ -41,7 +41,7 @@ TEST_TIMEOUT ?= 300
 STDIN ?= /dev/null
 STDIN_DELAY ?= 2
 
-build: preflight $(KERNEL_BIN) fs-img
+build: preflight $(KERNEL_BIN)
 
 # Check-only preflight: never downloads or mutates the toolchain.
 preflight:
