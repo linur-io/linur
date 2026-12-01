@@ -182,7 +182,7 @@ if [ "$mode" = suite ]; then
     shell_cd=fail
     shell_ps=fail
     if [ "$build_user" = pass ] && [ "$build_kernel" = pass ]; then
-        printf 'echo hello\nls /dev\ncd /dev\nls\necho pipe-ok | cat | cat\ncat < /missing\nps\nexit 7\n' >"$dir/shell-input"
+        printf 'echo hello\nls /dev\ncd /dev\nls\necho pipe-ok | cat | cat\ncat < /missing\njunk1\003junk2\003ps\nexit 7\n' >"$dir/shell-input"
         make -C os test TEST= STDIN="$root/$dir/shell-input" STDIN_DELAY=6 \
             TEST_TIMEOUT=120 SERIAL_LOG="$root/$dir/shell-serial.log" >"$dir/shell-boot.log" 2>&1
         if [ -f "$dir/shell-serial.log.status" ]; then

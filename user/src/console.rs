@@ -73,12 +73,37 @@ macro_rules! println {
     }
 }
 
-/// The next byte of standard input, or `None` at end of file.
-pub fn getchar() -> Option<u8> {
+/// Result of reading one byte from standard input.
+pub enum Input {
+    /// One byte was read.
+    Byte(u8),
+    /// The read was interrupted by a signal (`EINTR`).
+    Interrupted,
+    /// End of file (or read error).
+    Eof,
+}
+
+/// The next byte of standard input, distinguishing `EINTR` from EOF.
+pub fn read_byte() -> Input {
     let mut c = [0u8; 1];
-    if read(STDIN, &mut c) == 0 {
-        None
+    let n = read(STDIN, &mut c);
+    if n > 0 {
+        Input::Byte(c[0])
+    } else if n < 0 && super::errno() == super::EINTR {
+        Input::Interrupted
     } else {
-        Some(c[0])
+        Input::Eof
+    }
+}
+
+/// The next byte of standard input, or `None` at end of file.
+/// Retries on `EINTR`.
+pub fn getchar() -> Option<u8> {
+    loop {
+        match read_byte() {
+            Input::Byte(b) => return Some(b),
+            Input::Interrupted => continue,
+            Input::Eof => return None,
+        }
     }
 }

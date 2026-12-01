@@ -129,8 +129,10 @@ against it yet (`spec/02` §5). The additions:
 * `console::printf(fd, args)` and a `write!`-style `Write` implementation over
   an arbitrary descriptor, so a coreutil can print to a redirected fd without
   owning the process's stdout. `print!`/`println!` keep writing to fd 1.
-* `console::getchar() -> Option<u8>`: `None` at end of file, which is how the
-  shell sees `^D` on an empty line and the end of a script.
+* `console::read_byte() -> Input` and `console::getchar() -> Option<u8>`:
+  `read_byte` distinguishes `EINTR` (`^C`) from EOF (`^D`) so the shell can
+  discard the current line and re-prompt; `getchar` retries on `EINTR` and
+  returns `None` at EOF.
 * `parse::atoi(s) -> i32` for `exit <n>`.
 
 Everything else the shell and the coreutils need already exists: `open`,
@@ -197,11 +199,12 @@ In console mode the shell prints the absolute cwd followed by ` $ `, for
 example `/tmp $ `. If `getcwd` fails, it prints `? $ `. The tty echoes the
 input. Script mode prints no prompt.
 
-The shell installs a `SIGINT` handler with `signal()` (`docs/kernel/signal.md`
-§4), so `^C` at the prompt makes `read` return `EINTR`: the shell discards the
-line, prints a newline and prompts again. Without the handler the default
-action would terminate the shell, and because the shell is init's child and
-init exits with it, the machine would power off on one stray `^C`.
+The shell installs a persistent `SIGINT` handler with `sigaction()`
+(`docs/kernel/signal.md` §4), so every `^C` at the prompt makes `read` return
+`EINTR`: the shell discards the partial line, prints a newline and prompts
+again. Without a persistent handler (for example, 0.11's one-shot `signal()`)
+the default action would terminate the shell, and because the shell is init's
+child and init exits with it, the machine would power off on `^C`.
 
 `^D` on an empty line makes `read` return 0 and the shell exits with 0.
 
@@ -300,6 +303,7 @@ cd /dev
 ls
 echo pipe-ok | cat | cat
 cat < /missing
+junk1^Cjunk2^C
 ps
 exit 7
 ```

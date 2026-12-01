@@ -13,9 +13,9 @@ extern crate user_lib;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use user_lib::console::{fprintf, getchar};
+use user_lib::console::{Input, fprintf, read_byte};
 use user_lib::parse::atoi;
-use user_lib::signal::{SIGINT, signal};
+use user_lib::signal::{SIGINT, SigAction, sigaction};
 use user_lib::{OpenFlags, close, dup2, errno, exec, fork, getcwd, open, pipe, read, waitpid};
 
 const ENOENT: i32 = 2;
@@ -219,15 +219,22 @@ fn read_file(path: &str) -> Option<String> {
 }
 
 /// Read one line from the console; `None` at end of file.
+/// On `EINTR` (`^C`), discards the partial line, prints a newline and returns
+/// an empty line so the caller re-prompts.
 fn read_line(line: &mut String) -> Option<()> {
     loop {
-        match getchar() {
-            None => return None,
-            Some(b'\n') | Some(b'\r') => return Some(()),
-            Some(0x7f) | Some(0x08) => {
+        match read_byte() {
+            Input::Eof => return None,
+            Input::Interrupted => {
+                line.clear();
+                println!("");
+                return Some(());
+            }
+            Input::Byte(b'\n') | Input::Byte(b'\r') => return Some(()),
+            Input::Byte(0x7f) | Input::Byte(0x08) => {
                 line.pop();
             }
-            Some(byte) => line.push(byte as char),
+            Input::Byte(byte) => line.push(byte as char),
         }
     }
 }
@@ -249,7 +256,8 @@ pub fn main(_argc: usize, argv: &[&str]) -> i32 {
             }
         };
     }
-    signal(SIGINT, ignore_interrupt as *const () as usize);
+    let action = SigAction::new(ignore_interrupt as *const () as usize);
+    sigaction(SIGINT, Some(&action), None);
     let mut cwd = alloc::vec![0u8; 4096];
     loop {
         let len = getcwd(&mut cwd);
