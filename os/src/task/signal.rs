@@ -199,9 +199,14 @@ pub const fn exit_code(signo: usize) -> i32 {
     1 << (signo - 1)
 }
 
-/// Size of the handler frame on the user stack (docs/kernel/signal.md §6).
-pub const FRAME_SIZE: usize = 272;
-/// Offset of the interrupted pc inside the frame.
-pub const FRAME_SEPC: usize = 256;
-/// Offset of the blocked word inside the frame.
-pub const FRAME_BLOCKED: usize = 264;
+/// Handler frame written on the user stack (docs/kernel/signal.md §6).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct SigFrame {
+    /// Saved general-purpose registers `x0..x31`.
+    pub x: [usize; 32],
+    /// Interrupted user program counter.
+    pub sepc: usize,
+    /// Blocked signal mask before this delivery.
+    pub blocked: u64,
+}

@@ -18,7 +18,7 @@ use alloc::{sync::Arc, vec::Vec};
 use lazy_static::*;
 use manager::fetch_task;
 pub use process::ProcessControlBlock;
-use signal::{FRAME_BLOCKED, FRAME_SEPC, FRAME_SIZE, SIG_DFL, SIG_IGN, SIGSEGV};
+use signal::{SIG_DFL, SIG_IGN, SIGSEGV, SigFrame};
 use switch::__switch;
 
 pub use context::TaskContext;
@@ -273,15 +273,19 @@ fn build_frame(
 ) -> bool {
     let token = process.inner_exclusive_access().memory_set.token();
     let cx = current_trap_cx();
-    let top = (cx.x[2] - FRAME_SIZE) & !0xf;
-    let mut frame = [0u8; FRAME_SIZE];
-    for (index, value) in cx.x.iter().enumerate() {
-        frame[index * 8..index * 8 + 8].copy_from_slice(&value.to_ne_bytes());
-    }
-    frame[FRAME_SEPC..FRAME_SEPC + 8].copy_from_slice(&cx.sepc.to_ne_bytes());
-    frame[FRAME_BLOCKED..FRAME_BLOCKED + 8]
-        .copy_from_slice(&(cx_blocked(process) as u64).to_ne_bytes());
-    if copy_to_user(token, top as *mut u8, &frame).is_err() {
+    let top = (cx.x[2].wrapping_sub(core::mem::size_of::<SigFrame>())) & !0xf;
+    let frame = SigFrame {
+        x: cx.x,
+        sepc: cx.sepc,
+        blocked: cx_blocked(process) as u64,
+    };
+    let bytes = unsafe {
+        core::slice::from_raw_parts(
+            (&frame as *const SigFrame) as *const u8,
+            core::mem::size_of::<SigFrame>(),
+        )
+    };
+    if copy_to_user(token, top as *mut u8, bytes).is_err() {
         return false;
     }
     cx.x[2] = top;

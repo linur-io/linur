@@ -161,8 +161,9 @@ pending word, so they are delivered by this path like any other signal.
 
 ## 6. The handler frame
 
-The kernel writes this structure at `sp - 272`, aligned down to 16 bytes, then
-points the trap context at the handler:
+The kernel writes `SigFrame` (`os/src/task/signal.rs`) at
+`(sp - size_of::<SigFrame>()) & !0xf`, then points the trap context at the
+handler:
 
 ```text
 offset 0     x[0..32]   32 * 8 = 256   the interrupted general registers, x0 included
