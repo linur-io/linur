@@ -88,8 +88,8 @@
 
 | 条目 | Linux 0.11 | linur 目标 | 状态 |
 |---|---|---|---|
-| 控制台 | VGA/CGA/MDA 文本，ANSI 解析器，80x25，滚动，蜂鸣器 | 带 ANSI 的 VGA 文本控制台 | TODO M3.4 |
-| 键盘 | PS/2 扫描码集 1，修饰键，功能键，ctrl-alt-del | 相同的核心行为 | TODO M3.4 |
+| 控制台 | VGA/CGA/MDA 文本，ANSI 解析器，80x25，滚动，蜂鸣器 | 带 ANSI 的 VGA 文本控制台 | TODO M5.4 |
+| 键盘 | PS/2 扫描码集 1，修饰键，功能键，ctrl-alt-del | 相同的核心行为 | TODO M5.4 |
 | 串口 | 8250，固定 2400 bps，两个端口 | 自有的 UART 驱动，可用的速率 | DONE（M3.1：自有的 NS16550A 驱动，位于 `0x1000_0000`，115200 8N1，轮询收发 —— `docs/kernel/tty.md` §3） |
 | 定时器 | 8253/8254，HZ 100，LATCH 11931 | 相同的 tick 速率；自有的 PIT/HPET 驱动 | TODO M5.4 |
 | 中断控制器 | 8259 主片 + 从片，显式 EOI | 自有的 PIC 或 APIC 处理 | TODO M5.4 |

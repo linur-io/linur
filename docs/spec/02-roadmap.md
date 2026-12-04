@@ -59,10 +59,10 @@ Read with `spec/00-requirements.md` (decisions) and `spec/01-rCore-vs-linux011.m
 | M3.1 Device layer and tty | major/minor dispatch; tty with queues and line discipline (ICANON, ECHO, ISIG); serial backend first | M |
 | M3.2 Real signals | numbers, masks, pending set, user handlers, handler frame and restorer, `sigaction`, `SIGKILL` / `SIGSTOP` semantics; ^C raises SIGINT | M |
 | M3.3 Userland | our libc adds a shell and coreutils (`ls`, `cat`, `cd`, `mkdir`, `rm`, `ln`, `ps`, `echo`); `ps` reads process info from a new documented extension syscall in the 1000+ range (same family as the thread/sync calls), recorded in `spec/01` §4; the 55 existing programs stay as tests | M |
-| M3.4 VGA console and keyboard | VGA/CGA text console with ANSI output and scrolling; PS/2 scancodes with modifiers; console as a tty backend; ctrl-alt-del | M |
-| M3.5 Sessions, groups, time | sessions, process groups, controlling tty; `utime` / `stime` accounting; `alarm`, `pause`, `nice`; wall clock: x86_64 gets our own CMOS RTC driver, riscv64 is an architecture-scoped DELTA F13 — QEMU riscv `virt` has no RTC (verified on QEMU 8.2.2: `goldfish-rtc` unavailable), so wall clock there = `stime`-set boot epoch + jiffies | S |
+| M3.4 TTY backend abstraction | `TtyBackend` trait in `tty.rs` decoupling line discipline from UART for M5.4 VGA and M6.1 `/dev/ttyS0`; VGA console and PS/2 keyboard moved to M5.4 | S |
+| M3.5 Sessions, groups, time | sessions, process groups, controlling tty; `utime` / `stime` accounting; `alarm`, `pause`, `nice`; wall clock on riscv64 = `stime`-set boot epoch + jiffies (DELTA F13 — QEMU riscv `virt` has no RTC; x86_64 CMOS RTC driver moved to M5.4) | S |
 
-**Acceptance.** A scripted interactive session (shell reads a line, runs a program, ^C interrupts it) runs unattended in CI; a manual item-by-item check with a screendump artifact.
+**Acceptance.** A scripted interactive session (shell reads a line, runs a program, ^C interrupts it) runs unattended in CI; serial interactive session log verified.
 This is the "I can use it" milestone. v0.3.0 is a self-contained demo path and the planned degradation point when the owner can verify fewer milestones per week.
 
 ### M4 内存 / Memory (M) → `v0.4.0`
@@ -82,10 +82,10 @@ This is the "I can use it" milestone. v0.3.0 is a self-contained demo path and t
 
 | step | deliverable | size |
 |---|---|---|
-| M5.1 Configuration | `config/<board>.toml` → generated consts; two board configurations build and boot | M |
-| M5.2 Workspace split | the kernel crate splits into workspace crates; kernel package renamed `linur`; host tests for extracted crates | M |
+| M5.1 Configuration | `cfg`-gated Rust board modules (`riscv64_virt` / `x86_64_pc`); both board configurations build and boot | S |
+| M5.2 Workspace consolidation | root Cargo workspace unifying existing crates; kernel package renamed `linur` (kernel stays a single crate) | S |
 | M5.3 HAL implementation | the M1.5 `hal` interface generalised against two implementations; no riscv assumptions left in generic code | M |
-| M5.4 x86_64 full port | boot chain, interrupts (8259 PIC + PIT, decided by an ADR), timer, ring 3, per-arch syscall table, paging, ATA PIO block device (legacy 0x1F0/0x3F7 ports, decided by an ADR), VGA console | L (split into sub-steps) |
+| M5.4 x86_64 full port | boot chain, interrupts (8259 PIC + PIT, decided by an ADR), timer, ring 3, per-arch syscall table, paging, ATA PIO block device (legacy 0x1F0/0x3F7 ports, decided by an ADR), VGA console, PS/2 keyboard (scancode set 1 + ctrl-alt-del), CMOS RTC | L (split into sub-steps) |
 | M5.5 riscv64 boot path ownership | build RustSBI in CI or write our own M-mode shim, so the boot path stops being a vendored third-party binary; remove `sbi-rt` (hand-rolled ecall wrappers) | M |
 
 **Acceptance.** The same userland suite passing on both architectures in CI; the riscv boot path produced by our own pipeline.
@@ -104,7 +104,7 @@ This is the "I can use it" milestone. v0.3.0 is a self-contained demo path and t
 
 ## 4. Parallelism
 
-Steps are sequential in the plan, but these have disjoint write scopes and may run concurrently: M2.6 and M2.7 (their own repositories) alongside M2.4 and M2.5; M3.4 (console) alongside M3.5 (sessions); M5.1 (config) alongside M5.3 (HAL) and alongside M3; M5.2 (workspace split) alongside M4; M5.3 (HAL audit) removes Tier-2 dependencies incrementally from M3 onward. Milestone tag order and acceptance criteria are unchanged — only step execution order is relaxed. `make verify` is always run on the merged result by the owner.
+Steps are sequential in the plan, but these have disjoint write scopes and may run concurrently: M2.6 and M2.7 (their own repositories) alongside M2.4 and M2.5; M5.1 (board config) alongside M5.3 (HAL) and alongside M3; M5.2 (workspace consolidation) alongside M4; M5.3 (HAL audit) removes Tier-2 dependencies incrementally from M3 onward. Milestone tag order and acceptance criteria are unchanged — only step execution order is relaxed. `make verify` is always run on the merged result by the owner.
 
 ## 5. Module extraction policy (submodules)
 

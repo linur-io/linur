@@ -60,10 +60,10 @@
 | M3.1 设备层与 tty | 主/次设备号分派；带队列和线路规程（ICANON、ECHO、ISIG）的 tty；先做串口后端 | M |
 | M3.2 信号 | 编号、掩码、pending 集合、用户态处理函数、处理函数栈帧和 restorer、`sigaction`、`SIGKILL` / `SIGSTOP` 语义；^C 触发 SIGINT | M |
 | M3.3 用户态 | 自建 libc 增加 shell 和 coreutils（`ls`、`cat`、`cd`、`mkdir`、`rm`、`ln`、`ps`、`echo`）；`ps` 的进程信息来自一个新的文档化扩展系统调用（1000+ 段，与线程/同步调用同族），记录在 `spec/01` §4；现有的 55 个程序留作测试 | M |
-| M3.4 VGA 控制台与键盘 | VGA/CGA 文本控制台，支持 ANSI 输出和滚屏；带修饰键的 PS/2 扫描码；控制台作为 tty 后端；ctrl-alt-del | M |
-| M3.5 会话、进程组、时间 | 会话、进程组、控制终端；`utime` / `stime` 记账；`alarm`、`pause`、`nice`；墙上时钟：x86_64 用自建 CMOS RTC 驱动，riscv64 是架构范围的 DELTA F13 —— QEMU riscv `virt` 没有 RTC（已在 QEMU 8.2.2 上验证：`goldfish-rtc` 不可用），故其墙上时钟 = `stime` 设置的启动纪元 + jiffies | S |
+| M3.4 TTY 后端抽象 | `tty.rs` 中的 `TtyBackend` trait，将线路规程与 UART 解耦，为 M5.4 VGA 与 M6.1 `/dev/ttyS0` 预留接口；VGA 控制台与 PS/2 键盘移入 M5.4 | S |
+| M3.5 会话、进程组、时间 | 会话、进程组、控制终端；`utime` / `stime` 记账；`alarm`、`pause`、`nice`；riscv64 墙上时钟 = `stime` 设置的启动纪元 + jiffies（DELTA F13 —— QEMU riscv `virt` 没有 RTC；x86_64 CMOS RTC 驱动移入 M5.4） | S |
 
-**验收标准。** 一段脚本化的交互会话（shell 读入一行、运行一个程序、^C 打断它）能在 CI 里无人值守地跑完；一次带 screendump（截屏）产物的人工逐项检查。
+**验收标准。** 一段脚本化的交互会话（shell 读入一行、运行一个程序、^C 打断它）能在 CI 里无人值守地跑完；串口交互会话日志验收通过。
 这就是“我能用起来了”的那个里程碑。v0.3.0 是一条自足的演示路径，也是负责人每周能验证的里程碑数减少时的计划内降级点。
 
 ### M4 内存 / Memory（M）→ `v0.4.0`
@@ -83,10 +83,10 @@
 
 | 步骤 | 交付物 | 规模 |
 |---|---|---|
-| M5.1 配置 | `config/<board>.toml` → 生成的常量；两套板级配置都能构建并启动 | M |
-| M5.2 workspace 拆分 | 内核 crate 拆成 workspace 里的多个 crate；内核包改名为 `linur`；为抽出来的 crate 补宿主机测试 | M |
+| M5.1 配置 | `cfg`-gated Rust 板级模块（`riscv64_virt` / `x86_64_pc`）；两套板级配置都能构建并启动 | S |
+| M5.2 workspace 整合 | 根级 Cargo workspace 统一管理现有 crate；内核包改名为 `linur`（内核保持单 crate） | S |
 | M5.3 HAL 的实现 | 把 M1.5 的 `hal` 接口推广到两套实现之上；通用代码里不再有 riscv 假设 | M |
-| M5.4 x86_64 完整移植 | 启动链、中断（8259 PIC + PIT，由 ADR 决定）、定时器、ring 3、按架构划分的系统调用表、分页、ATA PIO 块设备（传统 0x1F0/0x3F7 端口，由 ADR 决定）、VGA 控制台 | L（拆成子步骤） |
+| M5.4 x86_64 完整移植 | 启动链、中断（8259 PIC + PIT，由 ADR 决定）、定时器、ring 3、按架构划分的系统调用表、分页、ATA PIO 块设备（传统 0x1F0/0x3F7 端口，由 ADR 决定）、VGA 控制台、PS/2 键盘（扫描码集 1 + ctrl-alt-del）、CMOS RTC | L（拆成子步骤） |
 | M5.5 riscv64 启动路径自主化 | 在 CI 里构建 RustSBI，或者自己写 M 模式 SBI 实现，让启动路径不再是一个随仓库携带的第三方二进制；移除 `sbi-rt`（手写 ecall 封装） | M |
 
 **验收标准。** 在 CI 里，同一套用户态套件在两个架构上都全部通过；riscv 启动路径由我们自己的流水线产出。
@@ -105,7 +105,7 @@
 
 ## 4. 并行
 
-计划里的步骤是顺序的，但下面这些步骤写入范围互不重叠，可以并发进行：M2.6 和 M2.7（各自的仓库）与 M2.4 和 M2.5 并行；M3.4（控制台）与 M3.5（会话）并行；M5.1（配置）与 M5.3（HAL）并行，也可与 M3 并行；M5.2（workspace 拆分）与 M4 并行；M5.3（HAL 审计）自 M3 起逐步移除 Tier-2 依赖。里程碑 tag 顺序与验收标准不变 —— 只放开步骤的执行顺序。`make verify` 始终由负责人在合并后的结果上运行。
+计划里的步骤是顺序的，但下面这些步骤写入范围互不重叠，可以并发进行：M2.6 和 M2.7（各自的仓库）与 M2.4 和 M2.5 并行；M5.1（板级配置）与 M5.3（HAL）并行，也可与 M3 并行；M5.2（workspace 整合）与 M4 并行；M5.3（HAL 审计）自 M3 起逐步移除 Tier-2 依赖。里程碑 tag 顺序与验收标准不变 —— 只放开步骤的执行顺序。`make verify` 始终由负责人在合并后的结果上运行。
 
 ## 5. 模块抽取策略（子模块）
 

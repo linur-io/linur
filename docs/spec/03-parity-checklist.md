@@ -87,8 +87,8 @@ Every row must end as exactly one of:
 
 | item | Linux 0.11 | linur target | status |
 |---|---|---|---|
-| console | VGA/CGA/MDA text, ANSI parser, 80x25, scrolling, beeper | VGA text console with ANSI | TODO M3.4 |
-| keyboard | PS/2 scancode set 1, modifiers, F-keys, ctrl-alt-del | same core behaviour | TODO M3.4 |
+| console | VGA/CGA/MDA text, ANSI parser, 80x25, scrolling, beeper | VGA text console with ANSI | TODO M5.4 |
+| keyboard | PS/2 scancode set 1, modifiers, F-keys, ctrl-alt-del | same core behaviour | TODO M5.4 |
 | serial | 8250, fixed 2400 bps, two ports | own UART driver, usable speed | DONE (M3.1: our NS16550A driver at `0x1000_0000`, 115200 8N1, polled receive and transmit — `docs/kernel/tty.md` §3) |
 | timer | 8253/8254, HZ 100, LATCH 11931 | same tick rate; own PIT/HPET driver | TODO M5.4 |
 | interrupt controller | 8259 master + slave, explicit EOI | own PIC or APIC handling | TODO M5.4 |
