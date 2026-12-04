@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The console tty and its canonical line discipline (docs/kernel/tty.md §4-§6).
+//! The console tty and its canonical line discipline (docs/kernel/tty.md §4–§6).
 
 use super::dev::CONSOLE;
 use super::uart;
@@ -27,11 +27,33 @@ const QUIT: u8 = 0x1c;
 /// Suspend: ignored, as in 0.11.
 const SUSP: u8 = 0x1a;
 
-/// The console tty: the line being edited and whether it is complete.
+/// Byte-level I/O backend beneath the canonical tty line discipline.
+pub trait TtyBackend {
+    /// Emit one output byte (user write or line-discipline echo).
+    fn put_byte(&mut self, byte: u8);
+    /// Poll one input byte if available.
+    fn poll_byte(&mut self) -> Option<u8>;
+}
+
+/// NS16550A serial UART backend (M3.1).
+pub struct UartBackend;
+
+impl TtyBackend for UartBackend {
+    fn put_byte(&mut self, byte: u8) {
+        uart::put_byte(byte);
+    }
+
+    fn poll_byte(&mut self) -> Option<u8> {
+        uart::poll_byte()
+    }
+}
+
+/// The console tty: the line being edited, completion flag, and active backend.
 struct Tty {
     buf: [u8; LINE_MAX],
     len: usize,
     ready: bool,
+    backend: UartBackend,
 }
 
 lazy_static! {
@@ -40,6 +62,7 @@ lazy_static! {
             buf: [0; LINE_MAX],
             len: 0,
             ready: false,
+            backend: UartBackend,
         })
     };
 }
@@ -72,7 +95,7 @@ impl File for TtyFile {
             return Ok(0);
         }
         loop {
-            {
+            let outcome = {
                 let mut tty = TTY.exclusive_access();
                 if tty.ready {
                     if tty.len == 0 {
@@ -91,17 +114,13 @@ impl File for TtyFile {
                     }
                     return Ok(take);
                 }
-            }
-            match uart::poll_byte() {
-                Some(byte) => {
-                    let outcome = {
-                        let mut tty = TTY.exclusive_access();
-                        feed(&mut tty, byte)
-                    };
-                    if let Err(signo) = outcome {
-                        raise_signal(signo);
-                        return Err(EINTR);
-                    }
+                tty.backend.poll_byte().map(|byte| feed(&mut tty, byte))
+            };
+            match outcome {
+                Some(Ok(())) => {}
+                Some(Err(signo)) => {
+                    raise_signal(signo);
+                    return Err(EINTR);
                 }
                 None => suspend_current_and_run_next(),
             }
@@ -109,9 +128,10 @@ impl File for TtyFile {
     }
 
     fn write(&self, user_buf: UserBuffer) -> Result<usize, isize> {
+        let mut tty = TTY.exclusive_access();
         for buffer in user_buf.buffers.iter() {
-            for byte in buffer.iter() {
-                uart::put_byte(*byte);
+            for &byte in buffer.iter() {
+                tty.backend.put_byte(byte);
             }
         }
         Ok(user_buf.len())
@@ -152,21 +172,21 @@ fn feed(tty: &mut Tty, byte: u8) -> Result<(), usize> {
                 tty.len += 1;
             }
             tty.ready = true;
-            uart::put_byte(b'\r');
-            uart::put_byte(b'\n');
+            tty.backend.put_byte(b'\r');
+            tty.backend.put_byte(b'\n');
         }
         ERASE => {
             if tty.len > 0 {
                 tty.len -= 1;
-                uart::put_byte(0x08);
-                uart::put_byte(b' ');
-                uart::put_byte(0x08);
+                tty.backend.put_byte(0x08);
+                tty.backend.put_byte(b' ');
+                tty.backend.put_byte(0x08);
             }
         }
         KILL => {
             tty.len = 0;
-            uart::put_byte(b'\r');
-            uart::put_byte(b'\n');
+            tty.backend.put_byte(b'\r');
+            tty.backend.put_byte(b'\n');
         }
         EOF => tty.ready = true,
         INTR => {
@@ -184,7 +204,7 @@ fn feed(tty: &mut Tty, byte: u8) -> Result<(), usize> {
             if tty.len < LINE_MAX {
                 tty.buf[tty.len] = byte;
                 tty.len += 1;
-                uart::put_byte(byte);
+                tty.backend.put_byte(byte);
             }
         }
     }
