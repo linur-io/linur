@@ -113,7 +113,7 @@ run-inner: qemu-version-check build
 # --foreground keeps QEMU in the terminal's process group, so Ctrl-C reaches it
 # instead of only killing the pipeline around it.
 test: TEST = 1
-test: qemu-version-check build
+test: qemu-version-check build fs-img
 	@echo "serial log: $(SERIAL_LOG)"
 	@bash -o pipefail -c 'timeout --foreground $(TEST_TIMEOUT) qemu-system-riscv64 $(QEMU_ARGS) < <(sleep $(STDIN_DELAY); cat $(STDIN)) 2>&1 | tee $(SERIAL_LOG); \
 		status=$$?; \
